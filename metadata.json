@@ -1,0 +1,6 @@
+{
+  "name": "تاكسي السماعنة 3D",
+  "description": "لعبة قيادة ثلاثية الأبعاد في قرية السماعنة — مركز فاقوس — محافظة الشرقية، مع الأسواق الكبيرة وخريطة تفاعلية وإذاعة أغاني مصرية كلاسيكية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

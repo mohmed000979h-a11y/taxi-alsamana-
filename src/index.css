@@ -1,0 +1,216 @@
+@import "tailwindcss";
+
+:root {
+  --g: #2ee66b;
+  --y: #ffc928;
+  --bg: rgba(12, 22, 30, 0.86);
+  --panel: rgba(12, 22, 32, 0.96);
+  --ink: #ffffff;
+  --edge: rgba(255, 255, 255, 0.25);
+  --map-land: #46663a;
+  --map-road: #d8d5c8;
+  --map-water: #3a8fb5;
+  --map-building: #8c8a63;
+  --accent: #ffc928;
+  --danger: #ff6b6b;
+  --cyan: #38bdf8;
+  --quiet: rgba(255, 255, 255, 0.1);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #101b30;
+  font-family: "Cairo", Tahoma, "Segoe UI", Arial, sans-serif;
+  color: #fff;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+/* Custom sleek range slider for radio & pause volume */
+input[type="range"].radio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  outline: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+input[type="range"].radio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffc928;
+  border: 2px solid #1b2836;
+  cursor: pointer;
+}
+
+input[type="range"].radio-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffc928;
+  border: 2px solid #1b2836;
+  cursor: pointer;
+}
+
+/* Touch buttons: high responsiveness on iPad/tablet/mobile without WebGL stalls */
+.tb {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  background: rgba(16, 28, 40, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.62);
+  color: #fff;
+  font-size: 28px;
+  font-weight: 800;
+  pointer-events: auto;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  transition: transform 0.08s ease, background-color 0.08s ease, border-color 0.08s ease;
+}
+
+.tb.sm {
+  width: 54px;
+  height: 54px;
+  font-size: 21px;
+}
+
+.tb.wide {
+  width: 110px;
+  height: 62px;
+  border-radius: 32px;
+  font-size: 18px;
+}
+
+.tb.on,
+.tb:active {
+  background: rgba(255, 201, 40, 0.72);
+  border-color: #fff;
+  color: #1a1200;
+  transform: scale(0.95);
+}
+
+/* Tablet / iPad sized touch buttons (enlarged for comfortable thumb & finger play on tablets only) */
+@media (min-width: 641px) and (max-width: 1180px),
+  (min-width: 641px) and (max-width: 1440px) and (pointer: coarse),
+  (min-width: 641px) and (max-width: 1440px) and (any-pointer: coarse) {
+  .tb {
+    width: 102px;
+    height: 102px;
+    font-size: 36px;
+    border-width: 2.5px;
+  }
+  .tb.wide {
+    width: 148px;
+    height: 76px;
+    border-radius: 38px;
+    font-size: 22px;
+  }
+  .tb.tb-foot {
+    width: 132px;
+    height: 68px;
+    border-radius: 34px;
+    font-size: 17px;
+  }
+  .tb.sm {
+    width: 68px;
+    height: 68px;
+    font-size: 25px;
+  }
+  #bTouchToggle {
+    min-height: 40px;
+    padding: 6px 14px;
+    font-size: 13px;
+  }
+}
+
+/* Mobile phone sized touch buttons (enlarged while guaranteeing center clearance) */
+@media (max-width: 640px) {
+  .tb {
+    width: 82px;
+    height: 82px;
+    font-size: 30px;
+    border-width: 2.5px;
+  }
+  .tb.sm {
+    width: 58px;
+    height: 58px;
+    font-size: 22px;
+  }
+  .tb.wide {
+    width: 162px;
+    height: 58px;
+    border-radius: 30px;
+    font-size: 19px;
+  }
+  .tb.tb-foot {
+    width: 108px;
+    height: 58px;
+    border-radius: 29px;
+    font-size: 15px;
+  }
+  #bTouchToggle {
+    min-height: 38px;
+    padding: 5px 11px;
+    font-size: 12px;
+  }
+}
+
+/* Narrow 360px phones */
+@media (max-width: 380px) {
+  .tb {
+    width: 74px;
+    height: 74px;
+    font-size: 27px;
+  }
+  .tb.sm {
+    width: 52px;
+    height: 52px;
+    font-size: 20px;
+  }
+  .tb.wide {
+    width: 148px;
+    height: 54px;
+    font-size: 17px;
+  }
+  .tb.tb-foot {
+    width: 98px;
+    height: 52px;
+    font-size: 14px;
+  }
+}
+
+@keyframes spinSlow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-loader {
+  animation: spinSlow 1s linear infinite;
+}
