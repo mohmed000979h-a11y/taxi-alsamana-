@@ -58,6 +58,7 @@ export interface HudSnapshot {
   roomStatus: string;
   onlineHudText: string;
   onlineConnected: boolean;
+  onlineMembers: Array<{ id: string; name: string }>;
   roomCode: string;
   selectedPin: MarkedLocation | null;
   mapZoom: number;
@@ -73,6 +74,15 @@ export interface HudSnapshot {
   mosqueName: string;
   mouseLocked: boolean;
   boosting: boolean;
+  turboState: 'ready' | 'active' | 'cooldown';
+  turboTimeLeft: number;
+  turboCooldownLeft: number;
+  emergencyFuelAvailable: boolean;
+  isRaining: boolean;
+  welcomeBannerVisible: boolean;
+  cameraOrbited: boolean;
+  waypointDist: number;
+  waypointDirDeg: number;
   loadError: string | null;
 }
 
@@ -167,6 +177,12 @@ export class SamaanaGameEngine {
   });
   private nightSky!: THREE.Group;
   private isNight = true;
+  private isRaining = false;
+  private rainSystem: THREE.LineSegments | null = null;
+  private rainPositions: Float32Array | null = null;
+  private readonly rainCount = 950;
+  private welcomeBannerVisible = false;
+  private welcomeBannerTimer = 0;
 
   private world!: ReturnType<typeof createWorldManager>;
   private mapRenderer!: RealisticMapRenderer;
@@ -201,6 +217,9 @@ export class SamaanaGameEngine {
     prevV: 0,
     pitch: 0,
     roll: 0,
+    latVel: 0,
+    driftAngle: 0,
+    heavePhase: 0,
     bumpCD: 0,
   };
 
@@ -237,8 +256,18 @@ export class SamaanaGameEngine {
     boost: 0,
   };
   private isBoosting = false;
+  private turboState: 'ready' | 'active' | 'cooldown' = 'ready';
+  private turboTimeLeft = 0;
+  private turboCooldownLeft = 0;
   private boostFlames: THREE.Group | null = null;
   private boostFlameTime = 0;
+  private driftSmokePool: Array<{ mesh: THREE.Mesh; life: number; maxLife: number; vx: number; vy: number; vz: number }> = [];
+  private driftTimer = 0;
+  private skidMesh: THREE.InstancedMesh | null = null;
+  private skidIdx = 0;
+  private readonly skidMax = 440;
+  private skidDistAccum = 0;
+  private readonly skidDummy = new THREE.Object3D();
 
   private camMode = 0;
   private menuAng = 0;
@@ -252,6 +281,16 @@ export class SamaanaGameEngine {
   private targetMousePitch = 0;
   private mouseTurnAccum = 0;
   private lastCursorPos: { x: number; y: number } | null = null;
+  private orbitPointerId: number | null = null;
+  private orbitLastX = 0;
+  private orbitLastY = 0;
+  private touchOrbitDragging = false;
+  private touchOrbitIdleTime = 0;
+  private touchOrbitRecenter = false;
+  private touchYawOffset = 0;
+  private targetTouchYawOffset = 0;
+  private touchPitch = 0;
+  private targetTouchPitch = 0;
   private streetLightTimer = 0;
 
   private mkPick!: THREE.Group;
@@ -280,6 +319,7 @@ export class SamaanaGameEngine {
   };
 
   private selectedPin: MarkedLocation | null = null;
+  private pinSetAt = 0;
   private toastText = '';
   private toastVisible = false;
   private toastTimer = 0;
@@ -371,7 +411,7 @@ export class SamaanaGameEngine {
       scene.environmentIntensity = this.isNight ? 0.45 : 0.48;
       pmrem.dispose();
 
-      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 900);
+      const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.5, 1450);
       this.camera = camera;
 
       const skyFill = new THREE.HemisphereLight(0x9cc0ec, 0x2d354a, 0.58);
@@ -432,11 +472,18 @@ export class SamaanaGameEngine {
       this.buildSkyDome();
       this.buildClouds();
       this.buildNightSky();
+      this.buildRainSystem();
+      this.initSkidMarks();
       this.world.buildWorld();
+      this.world.setWindowGlow(this.isNight, this.isRaining);
 
       this.mkPick = this.makeMarker(0x2ee66b);
       this.mkDest = this.makeMarker(0xff4d4d);
-      this.mkPin = this.makeMarker(0x38bdf8);
+      this.mkPin = this.makeWaypointMarker();
+      if (this.selectedPin) {
+        this.mkPin.position.set(this.selectedPin.x, 0, this.selectedPin.z);
+        this.mkPin.visible = true;
+      }
 
       this.world.spawnNPCs();
       this.world.spawnParked();
@@ -445,9 +492,12 @@ export class SamaanaGameEngine {
       const walkerRig = this.world.makeRealisticPerson(mulberry32(777), {
         galabiyaP: 0,
         hijabP: 0,
-        robeColor: 0xd97706,
-        skinColor: 0xd9a074,
-        headColor: 0x1a1510,
+        robeColor: 0x124734,
+        skinColor: 0xc98f63,
+        headColor: 0x16120f,
+        tracksuit: true,
+        beard: true,
+        shoeColor: 0xf4f6f8,
         shadow: !this.isSoftwareGl,
       });
       walkerRig.root.visible = false;
@@ -632,6 +682,93 @@ export class SamaanaGameEngine {
     this.nightSky.add(moon);
   }
 
+  private buildRainSystem() {
+    const count = this.rainCount;
+    const positions = new Float32Array(count * 6);
+    for (let i = 0; i < count; i++) {
+      const x = (Math.random() - 0.5) * 84;
+      const y = Math.random() * 34;
+      const z = (Math.random() - 0.5) * 84;
+      const idx = i * 6;
+      positions[idx] = x;
+      positions[idx + 1] = y;
+      positions[idx + 2] = z;
+      positions[idx + 3] = x - 0.14;
+      positions[idx + 4] = y + 1.05;
+      positions[idx + 5] = z;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.LineBasicMaterial({
+      color: 0xcbe4ff,
+      transparent: true,
+      opacity: 0.44,
+      depthWrite: false,
+    });
+    const lines = new THREE.LineSegments(geo, mat);
+    lines.frustumCulled = false;
+    lines.visible = false;
+    this.scene.add(lines);
+    this.rainPositions = positions;
+    this.rainSystem = lines;
+  }
+
+  private updateRain(dt: number) {
+    if (!this.isRaining || !this.rainSystem || !this.rainPositions) return;
+    const pos = this.activePos;
+    const cx = pos.x;
+    const cz = pos.z;
+    const half = 42;
+    const span = 84;
+    const fallY = 29 * dt;
+    const windX = -3.8 * dt;
+    const arr = this.rainPositions;
+
+    for (let i = 0; i < this.rainCount; i++) {
+      const idx = i * 6;
+      let x = arr[idx] + windX;
+      let y = arr[idx + 1] - fallY;
+      let z = arr[idx + 2];
+
+      if (y < 0) y += 34;
+      if (x < cx - half) x += span * Math.ceil((cx - half - x) / span);
+      else if (x > cx + half) x -= span * Math.ceil((x - (cx + half)) / span);
+      if (z < cz - half) z += span * Math.ceil((cz - half - z) / span);
+      else if (z > cz + half) z -= span * Math.ceil((z - (cz + half)) / span);
+
+      arr[idx] = x;
+      arr[idx + 1] = y;
+      arr[idx + 2] = z;
+      arr[idx + 3] = x - 0.14;
+      arr[idx + 4] = y + 1.05;
+      arr[idx + 5] = z;
+    }
+
+    const attr = this.rainSystem.geometry.getAttribute('position') as THREE.BufferAttribute;
+    attr.needsUpdate = true;
+  }
+
+  private speakArabicWelcome() {
+    try {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const utter = new SpeechSynthesisUtterance('أهلاً بيك في تاكسي السماعنة');
+      utter.lang = 'ar-EG';
+      utter.rate = 0.95;
+      utter.pitch = 1.02;
+      utter.volume = 1.0;
+      const voices = synth.getVoices();
+      const arVoice =
+        voices.find((v) => v.lang.toLowerCase().startsWith('ar-eg')) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith('ar'));
+      if (arVoice) utter.voice = arVoice;
+      synth.speak(utter);
+    } catch {
+      // Ignore speech synthesis failures on unsupported environments
+    }
+  }
+
   private makeMarker(col: number) {
     const g = new THREE.Group();
     const bm = (o: number) =>
@@ -659,6 +796,43 @@ export class SamaanaGameEngine {
     arrow.position.y = 6;
     g.add(ring, disc, beam, arrow);
     g.userData = { ring, arrow };
+    g.visible = false;
+    this.scene.add(g);
+    return g;
+  }
+
+  private makeWaypointMarker() {
+    const g = new THREE.Group();
+    const mkMat = (col: number, o: number) =>
+      new THREE.MeshBasicMaterial({
+        color: col,
+        transparent: true,
+        opacity: o,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        fog: false,
+      });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(3.6, 4.6, 48), mkMat(0xffc928, 0.92));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.14;
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(5.1, 5.7, 48), mkMat(0xef4444, 0.85));
+    outerRing.rotation.x = -Math.PI / 2;
+    outerRing.position.y = 0.13;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(3.6, 40), mkMat(0xffc928, 0.24));
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = 0.12;
+    const innerBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.05, 130, 16, 1, true), mkMat(0xffc928, 0.42));
+    innerBeam.position.y = 65;
+    const outerBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.0, 120, 16, 1, true), mkMat(0xef4444, 0.2));
+    outerBeam.position.y = 60;
+    const arrow = new THREE.Mesh(
+      new THREE.ConeGeometry(1.25, 2.5, 4),
+      new THREE.MeshBasicMaterial({ color: 0xffc928, fog: false })
+    );
+    arrow.rotation.x = Math.PI;
+    arrow.position.y = 7.5;
+    g.add(ring, outerRing, disc, innerBeam, outerBeam, arrow);
+    g.userData = { ring, outerRing, arrow, innerBeam, outerBeam };
     g.visible = false;
     this.scene.add(g);
     return g;
@@ -703,6 +877,37 @@ export class SamaanaGameEngine {
       if (typeof s.fuel === 'number' && Number.isFinite(s.fuel)) {
         this.fuel = clamp(s.fuel, 0, 100);
       }
+      const wpRaw = localStorage.getItem('samaana_waypoint_v1');
+      if (wpRaw) {
+        const wp = JSON.parse(wpRaw);
+        if (
+          wp &&
+          typeof wp.x === 'number' &&
+          Number.isFinite(wp.x) &&
+          typeof wp.z === 'number' &&
+          Number.isFinite(wp.z) &&
+          typeof wp.name === 'string' &&
+          wp.name.length > 0
+        ) {
+          this.selectedPin = {
+            x: clamp(wp.x, -BOUND_X, BOUND_X),
+            z: clamp(wp.z, -BOUND_Z, BOUND_Z),
+            name: wp.name,
+          };
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  private savePin() {
+    try {
+      if (this.selectedPin) {
+        localStorage.setItem('samaana_waypoint_v1', JSON.stringify(this.selectedPin));
+      } else {
+        localStorage.removeItem('samaana_waypoint_v1');
+      }
     } catch {
       // ignore
     }
@@ -730,6 +935,125 @@ export class SamaanaGameEngine {
   setTouchControl(k: 'up' | 'down' | 'left' | 'right' | 'brake' | 'boost', val: number) {
     gameAudio.start();
     this.tc[k] = val;
+  }
+
+  setSteeringWheelAngle(val: number) {
+    gameAudio.start();
+    const clamped = Math.max(-1, Math.min(1, val));
+    this.tc.left = clamped < 0 ? -clamped : 0;
+    this.tc.right = clamped > 0 ? clamped : 0;
+  }
+
+  private initSkidMarks() {
+    if (this.skidMesh) return;
+    const geo = new THREE.BoxGeometry(0.32, 0.012, 0.78);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x0f1114,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const mesh = new THREE.InstancedMesh(geo, mat, this.skidMax);
+    mesh.frustumCulled = false;
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < this.skidMax; i++) {
+      mesh.setMatrixAt(i, zero);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(mesh);
+    this.skidMesh = mesh;
+  }
+
+  private spawnSkidMarkPair(yaw: number) {
+    if (!this.skidMesh) this.initSkidMarks();
+    if (!this.skidMesh) return;
+    const cosT = Math.cos(this.P.th + this.P.driftAngle);
+    const sinT = Math.sin(this.P.th + this.P.driftAngle);
+    const rearDist = -1.35;
+    const halfTrack = this.curType === 'moto' ? 0 : this.curType === 'tuk' ? 0.56 : 0.84;
+    const offsets = halfTrack === 0 ? [0] : [-halfTrack, halfTrack];
+    for (let i = 0; i < offsets.length; i++) {
+      const sideX = offsets[i];
+      const wx = this.P.x + (sideX * cosT + rearDist * sinT);
+      const wz = this.P.z + (-sideX * sinT + rearDist * cosT);
+      this.skidDummy.position.set(wx, 0.082, wz);
+      this.skidDummy.rotation.set(0, yaw, 0);
+      this.skidDummy.scale.set(1, 1, 1);
+      this.skidDummy.updateMatrix();
+      this.skidMesh.setMatrixAt(this.skidIdx, this.skidDummy.matrix);
+      this.skidIdx = (this.skidIdx + 1) % this.skidMax;
+    }
+    this.skidMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  private initDriftParticles() {
+    const geo = new THREE.SphereGeometry(0.28, 6, 5);
+    for (let i = 0; i < 56; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xf1f5f9,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.driftSmokePool.push({ mesh, life: 0, maxLife: 0.72, vx: 0, vy: 0, vz: 0 });
+    }
+  }
+
+  private updateDriftParticles(dt: number, emitSmoke: boolean, intensity: number) {
+    if (this.driftSmokePool.length === 0) {
+      this.initDriftParticles();
+    }
+    for (const p of this.driftSmokePool) {
+      if (p.life > 0) {
+        p.life -= dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        const progress = 1 - p.life / p.maxLife;
+        const scale = 1.0 + progress * 3.4;
+        p.mesh.scale.set(scale, scale, scale);
+        const m = p.mesh.material as THREE.MeshBasicMaterial;
+        m.opacity = Math.max(0, (1 - progress) * 0.58);
+        if (p.life <= 0) {
+          p.mesh.visible = false;
+        }
+      }
+    }
+
+    if (emitSmoke && Math.abs(this.P.v) > 3.5) {
+      this.driftTimer += dt;
+      if (this.driftTimer >= 0.026) {
+        this.driftTimer = 0;
+        const cosT = Math.cos(this.P.th + this.P.driftAngle);
+        const sinT = Math.sin(this.P.th + this.P.driftAngle);
+        const rearDist = -1.35;
+        const halfTrack = this.curType === 'moto' ? 0 : this.curType === 'tuk' ? 0.56 : 0.84;
+        const offsets = halfTrack === 0 ? [0] : [-halfTrack, halfTrack];
+        offsets.forEach((sideX) => {
+          const wx = this.P.x + (sideX * cosT + rearDist * sinT);
+          const wz = this.P.z + (-sideX * sinT + rearDist * cosT);
+          const p = this.driftSmokePool.find((item) => item.life <= 0);
+          if (p) {
+            p.mesh.position.set(wx, 0.14, wz);
+            p.mesh.scale.set(1, 1, 1);
+            p.mesh.visible = true;
+            p.life = 0.68;
+            p.maxLife = 0.68;
+            p.vx = (Math.random() - 0.5) * 2.2;
+            p.vy = 0.9 + Math.random() * 0.9;
+            p.vz = (Math.random() - 0.5) * 2.2;
+            const m = p.mesh.material as THREE.MeshBasicMaterial;
+            m.opacity = 0.32 + intensity * 0.28;
+          }
+        });
+      }
+    }
   }
 
   private createBoostFlames(): THREE.Group {
@@ -840,7 +1164,13 @@ export class SamaanaGameEngine {
     this.screenState = 'play';
     this.camH = this.P.th;
     this.camSnap = true;
+    this.resetTouchOrbitImmediate();
     if (this.M.st === 'wait') this.M.nextIn = 0.6;
+    this.welcomeBannerVisible = true;
+    this.welcomeBannerTimer = 4.2;
+    gameAudio.greetSound();
+    this.speakArabicWelcome();
+    gameAudio.setRain(this.isRaining);
     this.showToast('بالتوفيق يا أسطى! 🚖', 1400);
     this.pushHud(true);
   }
@@ -848,6 +1178,7 @@ export class SamaanaGameEngine {
   openMenu() {
     this.unlockMouse(true);
     this.screenState = 'menu';
+    this.welcomeBannerVisible = false;
     if (this.onFoot) {
       this.onFoot = false;
       this.W.v = 0;
@@ -856,6 +1187,7 @@ export class SamaanaGameEngine {
     this.P.v = 0;
     this.hornOff();
     this.clearInputs();
+    gameAudio.setRain(false);
     this.pushHud(true);
   }
 
@@ -866,6 +1198,7 @@ export class SamaanaGameEngine {
     this.clearInputs();
     this.hornOff();
     gameAudio.silenceEngine();
+    gameAudio.setRain(false);
     this.pushHud(true);
   }
 
@@ -873,36 +1206,44 @@ export class SamaanaGameEngine {
     if (this.screenState !== 'pause') return;
     this.screenState = 'play';
     gameAudio.resume();
+    gameAudio.setRain(this.isRaining);
     this.lastTime = performance.now();
     this.pushHud(true);
   }
 
   toggleMap() {
-    if (this.screenState === 'menu' || this.screenState === 'pause' || this.screenState === 'loading') return;
+    if (this.screenState === 'menu' || this.screenState === 'loading') return;
     if (this.screenState === 'map') {
-      this.screenState = this.mapPrevious;
+      this.screenState = this.mapPrevious || 'play';
       gameAudio.resume();
+      if (this.screenState === 'play') gameAudio.setRain(this.isRaining);
       this.lastTime = performance.now();
       this.pushHud(true);
       return;
     }
     this.unlockMouse(true);
-    this.mapPrevious = this.screenState;
+    this.mapPrevious = this.screenState === 'pause' ? 'pause' : 'play';
     this.screenState = 'map';
     this.clearInputs();
     this.hornOff();
     gameAudio.silenceEngine();
+    gameAudio.setRain(false);
     this.pushHud(true);
     window.setTimeout(() => this.drawFullMapNow(), 0);
   }
 
   selectPlace(place: PlaceDef) {
     this.selectedPin = { x: place.x, z: place.z, name: place.n };
+    this.pinSetAt = performance.now();
     this.mkPin.position.set(place.x, 0, place.z);
     this.mkPin.visible = true;
+    this.savePin();
     if (this.mapRenderer && this.mapRenderer.getViewState().zoom > 1.15) {
       this.mapRenderer.centerOnWorld(place.x, place.z);
     }
+    const pos = this.activePos;
+    const dist = Math.round(Math.hypot(place.x - pos.x, place.z - pos.z));
+    this.showToast(`📍 تم تحديد الوجهة: ${place.n} (${AR(dist)} م)`, 1600);
     this.drawFullMapNow();
     this.pushHud(true);
   }
@@ -1018,8 +1359,13 @@ export class SamaanaGameEngine {
       this.selectPlace(nearest);
     } else {
       this.selectedPin = { x: worldPt.x, z: worldPt.z, name: 'نقطة محددة على الخريطة' };
+      this.pinSetAt = performance.now();
       this.mkPin.position.set(worldPt.x, 0, worldPt.z);
       this.mkPin.visible = true;
+      this.savePin();
+      const pos = this.activePos;
+      const dist = Math.round(Math.hypot(worldPt.x - pos.x, worldPt.z - pos.z));
+      this.showToast(`📍 تم تثبيت الوجهة على الخريطة (${AR(dist)} م)`, 1600);
       this.drawFullMapNow();
       this.pushHud(true);
     }
@@ -1028,43 +1374,65 @@ export class SamaanaGameEngine {
   clearPin() {
     this.selectedPin = null;
     this.mkPin.visible = false;
+    this.savePin();
     this.drawFullMapNow();
     this.pushHud(true);
   }
 
-  toggleTime() {
-    this.isNight = !this.isNight;
-    const nightHorizon = 0x162642;
-    const dayHorizon = 0xaad4f5;
+  private applyEnvironmentAppearance() {
+    const nightHorizon = this.isRaining ? 0x0e1828 : 0x162642;
+    const dayHorizon = this.isRaining ? 0x7b93ad : 0xaad4f5;
+    const topColor = this.isNight ? (this.isRaining ? 0x050914 : 0x070d1c) : (this.isRaining ? 0x455a73 : 0x1b62b8);
     this.scene.background = new THREE.Color(this.isNight ? nightHorizon : dayHorizon);
     if (this.scene.fog instanceof THREE.Fog) {
       this.scene.fog.color.copy(this.scene.background);
-      this.scene.fog.near = this.isNight ? 95 : 210;
-      this.scene.fog.far = this.isNight ? 340 : 680;
+      this.scene.fog.near = this.isNight ? (this.isRaining ? 68 : 95) : (this.isRaining ? 110 : 210);
+      this.scene.fog.far = this.isNight ? (this.isRaining ? 250 : 340) : (this.isRaining ? 420 : 820);
     }
-    this.renderer.toneMappingExposure = this.isNight ? 1.12 : 0.92;
-    this.skyUniforms.topColor.value.setHex(this.isNight ? 0x070d1c : 0x1b62b8);
+    this.renderer.toneMappingExposure = this.isNight ? (this.isRaining ? 1.05 : 1.12) : (this.isRaining ? 0.86 : 0.92);
+    this.skyUniforms.topColor.value.setHex(topColor);
     this.skyUniforms.horizonColor.value.setHex(this.isNight ? nightHorizon : dayHorizon);
     this.skyUniforms.sunDir.value.copy(this.isNight ? this.MOON_OFF : this.SUN_OFF).normalize();
-    this.skyUniforms.sunIntensity.value = this.isNight ? 0.25 : 1.0;
-    this.daySunDisc.visible = !this.isNight;
+    this.skyUniforms.sunIntensity.value = this.isNight ? (this.isRaining ? 0.12 : 0.25) : (this.isRaining ? 0.35 : 1.0);
+    this.daySunDisc.visible = !this.isNight && !this.isRaining;
     if (this.cloudMat) {
-      this.cloudMat.color.setHex(this.isNight ? 0x2f4368 : 0xffffff);
-      this.cloudMat.opacity = this.isNight ? 0.45 : 0.92;
+      this.cloudMat.color.setHex(this.isNight ? (this.isRaining ? 0x1e2b42 : 0x2f4368) : (this.isRaining ? 0x8ea0b5 : 0xffffff));
+      this.cloudMat.opacity = this.isNight ? (this.isRaining ? 0.72 : 0.45) : 0.92;
     }
-    this.scene.environmentIntensity = this.isNight ? 0.45 : 0.48;
-    this.skyFill.color.setHex(this.isNight ? 0x9cc0ec : 0x7cbcf5);
+    this.scene.environmentIntensity = this.isNight ? (this.isRaining ? 0.56 : 0.45) : (this.isRaining ? 0.62 : 0.48);
+    this.skyFill.color.setHex(this.isNight ? 0x9cc0ec : (this.isRaining ? 0x9eb8d4 : 0x7cbcf5));
     this.skyFill.groundColor.setHex(this.isNight ? 0x2d354a : 0x434930);
-    this.skyFill.intensity = this.isNight ? 0.58 : 0.44;
-    this.moonlight.color.setHex(this.isNight ? 0xbcd2ff : 0xfff0d4);
-    this.moonlight.intensity = this.isNight ? 0.62 : 1.18;
-    this.nightSky.visible = this.isNight;
+    this.skyFill.intensity = this.isNight ? 0.58 : (this.isRaining ? 0.52 : 0.44);
+    this.moonlight.color.setHex(this.isNight ? 0xbcd2ff : (this.isRaining ? 0xdde8f2 : 0xfff0d4));
+    this.moonlight.intensity = this.isNight ? (this.isRaining ? 0.48 : 0.62) : (this.isRaining ? 0.78 : 1.18);
+    this.nightSky.visible = this.isNight && !this.isRaining;
     this.world.lampGlows.visible = this.isNight;
     this.world.lampBulb.color.setHex(this.isNight ? 0xffdf9f : 0x77858d);
     this.headlight.intensity = this.isNight ? 1.7 : 0;
     if (!this.isNight) this.world.streetLights.forEach((light) => (light.intensity = 0));
+    this.world.setWetAsphalt(this.isRaining);
+    this.world.setWindowGlow(this.isNight, this.isRaining);
     this.streetLightTimer = 0;
+  }
+
+  toggleTime() {
+    this.isNight = !this.isNight;
+    this.applyEnvironmentAppearance();
     this.pushHud(true);
+  }
+
+  setWeather(raining: boolean) {
+    if (this.isRaining === raining) return;
+    this.isRaining = raining;
+    if (this.rainSystem) this.rainSystem.visible = raining;
+    this.applyEnvironmentAppearance();
+    gameAudio.setRain(this.isRaining && this.screenState === 'play');
+    this.showToast(raining ? '🌧️ بدأ تساقط الأمطار في السماعنة' : '🌤️ توقف المطر وعاد الجو صافياً', 1400);
+    this.pushHud(true);
+  }
+
+  toggleRain() {
+    this.setWeather(!this.isRaining);
   }
 
   toggleMute() {
@@ -1093,11 +1461,31 @@ export class SamaanaGameEngine {
     this.showToast(CAMS[this.camMode].n, 900);
   }
 
+  private resetTouchOrbitImmediate() {
+    this.orbitPointerId = null;
+    this.touchOrbitDragging = false;
+    this.touchOrbitIdleTime = 0;
+    this.touchOrbitRecenter = false;
+    this.touchYawOffset = 0;
+    this.targetTouchYawOffset = 0;
+    this.touchPitch = 0;
+    this.targetTouchPitch = 0;
+  }
+
+  resetOrbitCamera() {
+    this.orbitPointerId = null;
+    this.touchOrbitDragging = false;
+    this.touchOrbitRecenter = true;
+    this.touchOrbitIdleTime = 3.5;
+    this.pushHud(true);
+  }
+
   toggleMouseLock() {
     if (this.screenState !== 'play') return;
     if (this.mouseLocked) {
       this.unlockMouse(false);
     } else {
+      this.resetTouchOrbitImmediate();
       this.mouseLocked = true;
       this.lastCursorPos = null;
       try {
@@ -1150,6 +1538,7 @@ export class SamaanaGameEngine {
     this.mouseTurnAccum = 0;
     this.mouseYawOffset = 0;
     this.targetMouseYawOffset = 0;
+    this.resetTouchOrbitImmediate();
     if (!this.onFoot) {
       this.P.v = 0;
       this.hornOff();
@@ -1211,17 +1600,45 @@ export class SamaanaGameEngine {
   emergencyRefuel() {
     if (this.screenState !== 'play') return;
     gameAudio.start();
-    const cost = Math.min(this.M.money, 25);
+    const cost = this.M.money >= 10 ? 10 : 0;
     this.M.money -= cost;
-    this.fuel = Math.max(this.fuel, 65);
+    this.fuel = Math.min(100, Math.max(this.fuel, 25));
     this.lowFuelWarned = false;
     this.refuelPaid = false;
     this.saveGame();
     gameAudio.chimePickup();
     this.showToast(
-      cost > 0 ? `⛽ تم تعبئة جركن بنزين طوارئ (${AR(cost)} ج.م)` : '⛽ تم تعبئة جركن بنزين طوارئ مجاناً!',
-      1800
+      cost > 0 ? `⛽ تم استخدام جركن الطوارئ! تم تعبئة البنزين (خصم ${AR(cost)} ج.م)` : '⛽ تم استخدام جركن الطوارئ مجاناً!',
+      2200
     );
+    this.pushHud(true);
+  }
+
+  playerGreet() {
+    if (this.screenState !== 'play' || !this.onFoot) return;
+    gameAudio.start();
+    gameAudio.greetSound();
+    const greetings = [
+      '🗣️ محمد: "السلام عليكم ورحمة الله، صباح الفل يا أسطى!"',
+      '🗣️ محمد: "ازيك يا حفيد الأكابر، منور السماعنة!"',
+      '🗣️ محمد: "مسا مسا على رجالة فاقوس والشرقية!"',
+    ];
+    this.showToast(greetings[Math.floor(Math.random() * greetings.length)], 2200);
+  }
+
+  playerInteract() {
+    if (this.screenState !== 'play' || !this.onFoot) return;
+    gameAudio.start();
+    const distToVehicle = Math.hypot(this.W.x - this.P.x, this.W.z - this.P.z);
+    if (distToVehicle < 5) {
+      this.toggleFootMode();
+      return;
+    }
+    gameAudio.chimeCash();
+    const earned = 25 + Math.floor(Math.random() * 30);
+    this.M.money += earned;
+    this.saveGame();
+    this.showToast(`💵 استلمت أجرة يدوية ${AR(earned)} ج.م من زبائن الشارع!`, 2200);
     this.pushHud(true);
   }
 
@@ -1257,6 +1674,9 @@ export class SamaanaGameEngine {
     this.P.th = Math.PI / 2;
     this.P.v = 0;
     this.P.steer = 0;
+    this.P.latVel = 0;
+    this.P.driftAngle = 0;
+    gameAudio.setDrift(0);
     this.camSnap = true;
     this.showToast('تمت إعادة المركبة إلى الطريق الرئيسي', 1200);
     this.pushHud(true);
@@ -1279,6 +1699,8 @@ export class SamaanaGameEngine {
       this.tc[k] = 0;
     });
     this.isBoosting = false;
+    this.orbitPointerId = null;
+    this.touchOrbitDragging = false;
   }
 
   private registerBump(speed: number) {
@@ -1324,8 +1746,33 @@ export class SamaanaGameEngine {
     if (this.fuel < 95) this.refuelPaid = false;
 
     const boostPressed = this.inp('boost') > 0;
-    const boosting = boostPressed && dn === 0 && hb === 0 && this.fuel > 0;
-    this.isBoosting = boosting;
+    if (this.turboState === 'ready') {
+      if (boostPressed && dn === 0 && hb === 0 && this.fuel > 0 && !this.onFoot) {
+        this.turboState = 'active';
+        this.turboTimeLeft = 5.0;
+        this.isBoosting = true;
+      } else {
+        this.isBoosting = false;
+      }
+    } else if (this.turboState === 'active') {
+      this.turboTimeLeft -= dt;
+      this.isBoosting = this.fuel > 0 && !this.onFoot && boostPressed;
+      if (this.turboTimeLeft <= 0 || !boostPressed || this.fuel <= 0 || this.onFoot) {
+        this.turboState = 'cooldown';
+        this.turboCooldownLeft = 5.0;
+        this.isBoosting = false;
+        this.turboTimeLeft = 0;
+      }
+    } else if (this.turboState === 'cooldown') {
+      this.turboCooldownLeft -= dt;
+      this.isBoosting = false;
+      if (this.turboCooldownLeft <= 0) {
+        this.turboState = 'ready';
+        this.turboCooldownLeft = 0;
+      }
+    }
+
+    const boosting = this.isBoosting;
 
     // Realistic fuel consumption while engine is running & throttling
     const fuelRateScale =
@@ -1337,7 +1784,7 @@ export class SamaanaGameEngine {
     if (this.fuel > 0 && !stationActive) {
       const speedRatio = Math.min(1, Math.abs(P.v) / Math.max(1, S.max));
       const turboBurn = boosting ? 1.35 : 1;
-      const burn = (thr !== 0 || boosting ? 0.65 + speedRatio * 0.45 : 0.03) * fuelRateScale * turboBurn * dt;
+      const burn = (thr !== 0 || boosting ? 0.65 + speedRatio * 0.45 : 0.03) * fuelRateScale * turboBurn * dt * 0.2;
       this.fuel = Math.max(0, this.fuel - burn);
       if (this.fuel <= 15 && !this.lowFuelWarned) {
         this.lowFuelWarned = true;
@@ -1376,20 +1823,68 @@ export class SamaanaGameEngine {
         P.v -= Math.sign(P.v) * Math.min(Math.abs(P.v), drag * dt);
       }
     }
-    if (hb) P.v -= Math.sign(P.v) * Math.min(Math.abs(P.v), S.brake * 1.1 * dt);
+    if (hb) {
+      const turningForDrift = Math.abs(this.inp('left') - this.inp('right')) > 0.1 || Math.abs(P.steer) > 0.14;
+      const hbBrakeFactor = turningForDrift && Math.abs(P.v) > 5.5 ? 0.36 : 1.05;
+      P.v -= Math.sign(P.v) * Math.min(Math.abs(P.v), S.brake * hbBrakeFactor * dt);
+    }
     if (!boosting && P.v > S.max) {
       P.v = Math.max(S.max, P.v - 14 * dt);
     }
     P.v = clamp(P.v, -S.max * 0.25, S.max * 1.42);
     const tgt = this.inp('left') - this.inp('right');
-    P.steer += (tgt - P.steer) * Math.min(1, dt * (tgt === 0 ? 9 : 5));
-    const sf = 1 / (1 + P.v * P.v * 0.012);
+    const counterSteering = tgt !== 0 && Math.sign(tgt) !== Math.sign(P.steer);
+    const steerRate = tgt === 0 ? 10.5 : counterSteering ? 10 : 5.6;
+    P.steer += (tgt - P.steer) * Math.min(1, dt * steerRate);
+
+    // Balanced speed-sensitive steering curve with solid stability
+    const sf = 1 / (1 + P.v * P.v * 0.0052);
     const ang = P.steer * S.steer * sf;
     let yaw = (P.v * Math.tan(ang)) / S.wb;
-    if (hb && Math.abs(P.v) > 6) yaw *= 1.6;
+
+    const turning = Math.abs(P.steer) > 0.12 || Math.abs(tgt) > 0.1;
+    const isHardBraking = (hb > 0 || (dn > 0 && P.v > 4.5)) && Math.abs(P.v) > 4.2;
+    const isDrifting = isHardBraking && turning && Math.abs(P.v) > 5.0;
+
+    if (isDrifting) {
+      yaw *= 1.58 + Math.abs(P.steer) * 0.45;
+      const steerSign = Math.sign(P.steer || tgt || 1);
+      const targetLat = steerSign * Math.min(7.5, Math.abs(P.v) * 0.44);
+      P.latVel += (targetLat - P.latVel) * Math.min(1, dt * 6.5);
+      const targetAngle = clamp(P.steer * 0.34, -0.35, 0.35) * clamp(Math.abs(P.v) / 14, 0.35, 1);
+      P.driftAngle += (targetAngle - P.driftAngle) * Math.min(1, dt * 7.5);
+    } else {
+      const gripRate = 4.5 + S.hand * 5.0;
+      P.latVel += (0 - P.latVel) * Math.min(1, dt * gripRate);
+      P.driftAngle += (0 - P.driftAngle) * Math.min(1, dt * 8.0);
+    }
+
+    const slideActive = isDrifting || isHardBraking || Math.abs(P.latVel) > 1.8;
+    const driftIntensity = slideActive
+      ? clamp((Math.abs(P.v) / 18) * (isDrifting ? 1.0 : 0.72), 0.22, 1)
+      : 0;
+    gameAudio.setDrift(driftIntensity);
+    this.updateDriftParticles(dt, slideActive, driftIntensity);
+
     P.th += yaw * dt;
-    P.x += Math.sin(P.th) * P.v * dt;
-    P.z += Math.cos(P.th) * P.v * dt;
+    const moveVx = Math.sin(P.th) * P.v + Math.cos(P.th) * P.latVel;
+    const moveVz = Math.cos(P.th) * P.v - Math.sin(P.th) * P.latVel;
+    const stepDist = Math.hypot(moveVx, moveVz) * dt;
+    P.x += moveVx * dt;
+    P.z += moveVz * dt;
+    P.heavePhase += stepDist * 0.55;
+
+    if (slideActive && Math.abs(P.v) > 3.6) {
+      this.skidDistAccum += stepDist;
+      if (this.skidDistAccum >= 0.42) {
+        this.skidDistAccum = 0;
+        const travelYaw = Math.atan2(moveVx, moveVz);
+        this.spawnSkidMarkPair(travelYaw);
+      }
+    } else {
+      this.skidDistAccum = 0.42;
+    }
+
     P.bumpCD = Math.max(0, P.bumpCD - dt);
 
     const r = S.r;
@@ -1467,7 +1962,11 @@ export class SamaanaGameEngine {
     }
 
     // Clear custom pin automatically once arrived!
-    if (this.selectedPin && Math.hypot(P.x - this.selectedPin.x, P.z - this.selectedPin.z) < 6) {
+    if (
+      this.selectedPin &&
+      performance.now() - this.pinSetAt > 1500 &&
+      Math.hypot(P.x - this.selectedPin.x, P.z - this.selectedPin.z) < 6
+    ) {
       this.showToast(`وصلت إلى: ${this.selectedPin.name} 📍`, 1800);
       this.clearPin();
     }
@@ -1588,7 +2087,11 @@ export class SamaanaGameEngine {
     W.x = clamp(W.x, -BOUND_X, BOUND_X);
     W.z = clamp(W.z, -BOUND_Z, BOUND_Z);
 
-    if (this.selectedPin && Math.hypot(W.x - this.selectedPin.x, W.z - this.selectedPin.z) < 4.5) {
+    if (
+      this.selectedPin &&
+      performance.now() - this.pinSetAt > 1500 &&
+      Math.hypot(W.x - this.selectedPin.x, W.z - this.selectedPin.z) < 4.5
+    ) {
       this.showToast(`وصلت إلى: ${this.selectedPin.name} 📍`, 1800);
       this.clearPin();
     }
@@ -1617,46 +2120,7 @@ export class SamaanaGameEngine {
   }
 
   private spawnBloodSplash(x: number, z: number, dirX: number, dirZ: number, speed: number) {
-    // 2 overlapping crimson ground blood pools
-    for (let p = 0; p < 2; p++) {
-      const pool = new THREE.Mesh(this.bloodPoolGeo, this.bloodPoolMat);
-      pool.rotation.x = -Math.PI / 2;
-      const sc = 0.72 + Math.random() * 0.55;
-      pool.scale.setScalar(sc);
-      pool.position.set(x + (Math.random() - 0.5) * 0.6, 0.056 + p * 0.002, z + (Math.random() - 0.5) * 0.6);
-      this.scene.add(pool);
-      this.bloodParticles.push({
-        mesh: pool,
-        isPool: true,
-        vx: 0,
-        vy: 0,
-        vz: 0,
-        ttl: 11.5,
-        maxTtl: 11.5,
-        baseScale: sc,
-      });
-    }
-    // 12 flying crimson droplets arcing outward onto the ground
-    const count = 12;
-    for (let i = 0; i < count; i++) {
-      const drop = new THREE.Mesh(this.bloodDropGeo, this.bloodDropMat);
-      const sc = 0.7 + Math.random() * 0.85;
-      drop.scale.setScalar(sc);
-      drop.position.set(x + (Math.random() - 0.5) * 0.35, 0.5 + Math.random() * 0.45, z + (Math.random() - 0.5) * 0.35);
-      this.scene.add(drop);
-      const spread = (Math.random() - 0.5) * 3.8;
-      const thrust = 1.6 + Math.random() * Math.min(8, speed * 0.38);
-      this.bloodParticles.push({
-        mesh: drop,
-        isPool: false,
-        vx: dirX * thrust - dirZ * spread,
-        vy: 1.8 + Math.random() * 3.4,
-        vz: dirZ * thrust + dirX * spread,
-        ttl: 10.5,
-        maxTtl: 10.5,
-        baseScale: sc,
-      });
-    }
+    return;
   }
 
   private updateBloodEffects(dt: number) {
@@ -1903,6 +2367,15 @@ export class SamaanaGameEngine {
       }
 
       n.v += (tgt - n.v) * Math.min(1, dt * (tgt < n.v ? 4.4 : 1.05));
+      if (n.v < 0.15 && tgt > 0.3) {
+        n.stuckTime = (n.stuckTime || 0) + dt;
+        if (n.stuckTime > 1.2) {
+          n.v = n.cruise * 0.95;
+          n.stuckTime = 0;
+        }
+      } else {
+        n.stuckTime = 0;
+      }
       if (n.axis === 'x') {
         n.x += n.dir * n.v * dt;
         if (n.wrap) {
@@ -2221,11 +2694,16 @@ export class SamaanaGameEngine {
   private newPassenger() {
     if (this.online.connected && !this.online.isLeader) return;
     let c: PlaceDef;
-    let guard = 0;
-    do {
-      c = gpick(LOCS);
-      guard++;
-    } while ((c === this.M.lastDest || Math.hypot(c.x - this.P.x, c.z - this.P.z) < 35) && guard < 50);
+    const beachLoc = LOCS.find((l) => l.n === 'كورنيش وشاطئ البحر');
+    if (beachLoc && this.P.z > 340 && Math.random() < 0.45 && this.M.lastDest !== beachLoc) {
+      c = beachLoc;
+    } else {
+      let guard = 0;
+      do {
+        c = gpick(LOCS);
+        guard++;
+      } while ((c === this.M.lastDest || Math.hypot(c.x - this.P.x, c.z - this.P.z) < 35) && guard < 50);
+    }
 
     this.M.pick = c;
     this.M.st = 'toPickup';
@@ -2259,11 +2737,16 @@ export class SamaanaGameEngine {
 
   private boardPassenger() {
     let d: PlaceDef;
-    let guard = 0;
-    do {
-      d = gpick(LOCS);
-      guard++;
-    } while (d === this.M.pick && guard < 50);
+    const beachLoc = LOCS.find((l) => l.n === 'كورنيش وشاطئ البحر');
+    if (beachLoc && this.M.pick !== beachLoc && this.P.z < 340 && Math.random() < 0.16) {
+      d = beachLoc;
+    } else {
+      let guard = 0;
+      do {
+        d = gpick(LOCS);
+        guard++;
+      } while (d === this.M.pick && guard < 50);
+    }
     this.M.dest = d;
     this.M.st = 'toDest';
     this.M.t = 0;
@@ -2315,7 +2798,13 @@ export class SamaanaGameEngine {
     const late = this.M.t > this.M.limit;
     const fare = late ? Math.round(base * 0.7) : base;
     const tip = late ? 0 : Math.max(0, Math.round(base * 0.35 * (1 - this.M.t / this.M.limit)) - this.M.bumps * 2);
-    const total = fare + tip;
+    const hosnaBonus =
+      this.M.pick?.n === 'موقف كوبري الحصنة' || this.M.dest?.n === 'موقف كوبري الحصنة' ? 15 : 0;
+    const isBeachTrip =
+      (this.M.pick?.n && /كورنيش|شاطئ/.test(this.M.pick.n)) ||
+      (this.M.dest?.n && /كورنيش|شاطئ/.test(this.M.dest.n));
+    const beachBonus = isBeachTrip ? 15 : 0;
+    const total = fare + tip + hosnaBonus + beachBonus;
     this.M.money += total;
     this.M.rides++;
     this.saveGame();
@@ -2325,6 +2814,8 @@ export class SamaanaGameEngine {
         AR(fare) +
         ' ج.م' +
         (tip > 0 ? ' + إكرامية ' + AR(tip) + ' ج.م' : '') +
+        (hosnaBonus > 0 ? ' + حافز موقف الحصنة ١٥ ج.م' : '') +
+        (beachBonus > 0 ? ' + حافز مشوار الكورنيش ١٥ ج.م' : '') +
         (late ? ' (تأخرت شوية 😅)' : ''),
       2600
     );
@@ -2343,8 +2834,12 @@ export class SamaanaGameEngine {
     this.mkPick.userData.arrow.position.y = 6 + Math.sin(this.M.anim * 3) * 0.6;
     this.mkDest.userData.arrow.position.y = 6 + Math.sin(this.M.anim * 3) * 0.6;
     if (this.mkPin.visible) {
-      this.mkPin.userData.ring.scale.setScalar(1 + Math.sin(this.M.anim * 5) * 0.12);
-      this.mkPin.userData.arrow.position.y = 7 + Math.sin(this.M.anim * 4) * 0.8;
+      this.mkPin.userData.ring.scale.setScalar(1 + Math.sin(this.M.anim * 5) * 0.14);
+      if (this.mkPin.userData.outerRing) {
+        this.mkPin.userData.outerRing.scale.setScalar(1 + Math.cos(this.M.anim * 4.5) * 0.14);
+      }
+      this.mkPin.userData.arrow.position.y = 7.5 + Math.sin(this.M.anim * 4) * 0.9;
+      this.mkPin.userData.arrow.rotation.y += dt * 2.2;
     }
     if (this.M.fig && this.M.fig.userData.arm) {
       this.M.fig.userData.arm.rotation.z = -2.5 + Math.sin(this.M.anim * 8) * 0.45;
@@ -2386,14 +2881,19 @@ export class SamaanaGameEngine {
     P.root.rotation.y = P.th;
     const acc = (P.v - P.prevV) / Math.max(dt, 0.001);
     P.prevV = P.v;
-    const yawApprox = (P.v * Math.tan(P.steer * this.cur.steer)) / this.cur.wb;
-    const tp = clamp(-acc * 0.004, -0.05, 0.05);
-    const tr = clamp(P.v * yawApprox * 0.005, -0.08, 0.08);
-    P.pitch += (tp - P.pitch) * Math.min(1, dt * 6);
-    P.roll += (tr - P.roll) * Math.min(1, dt * 6);
+    const sfVisual = 1 / (1 + P.v * P.v * 0.0052);
+    const yawApprox = (P.v * Math.tan(P.steer * this.cur.steer * sfVisual)) / this.cur.wb;
+    const rollStiffness = 1.28 - this.cur.hand * 0.48;
+    const tp = clamp(-acc * 0.0058, -0.068, 0.068);
+    const latAccel = P.v * yawApprox + P.latVel * 1.45;
+    const tr = clamp(latAccel * 0.0105 * rollStiffness, -0.105, 0.105);
+    P.pitch += (tp - P.pitch) * Math.min(1, dt * 8);
+    P.roll += (tr - P.roll) * Math.min(1, dt * 8);
     if (P.model) {
       P.model.rotation.x = P.pitch;
       P.model.rotation.z = P.roll;
+      P.model.rotation.y = P.driftAngle;
+      P.model.position.y = Math.sin(P.heavePhase) * 0.011 * Math.min(1, Math.abs(P.v) / 15);
     }
     P.tires.forEach((t) => {
       t.rotation.x += (P.v * dt) / P.rad;
@@ -2439,7 +2939,7 @@ export class SamaanaGameEngine {
       return;
     }
 
-    // Smooth exponential easing on mouse look targets so camera motion feels buttery and fluid
+    // Smooth exponential easing on mouse & touch orbit targets so camera motion feels buttery and fluid
     const mouseEase = 1 - Math.exp(-dt * 11.5);
     if (this.mouseLocked) {
       this.mouseYawOffset += (this.targetMouseYawOffset - this.mouseYawOffset) * mouseEase;
@@ -2453,18 +2953,68 @@ export class SamaanaGameEngine {
       this.mouseYawOffset += (0 - this.mouseYawOffset) * mouseEase;
       this.mousePitch += (0 - this.mousePitch) * mouseEase;
       this.mouseTurnAccum = 0;
+
+      const hasOrbitOffset =
+        Math.abs(angDiff(0, this.targetTouchYawOffset)) > 0.004 ||
+        Math.abs(angDiff(0, this.touchYawOffset)) > 0.004 ||
+        Math.abs(this.targetTouchPitch) > 0.004 ||
+        Math.abs(this.touchPitch) > 0.004;
+
+      if (hasOrbitOffset && !this.touchOrbitDragging) {
+        const movingForward = this.onFoot ? this.W.v > 0.45 : this.P.v > 0.75;
+        if (movingForward) {
+          this.touchOrbitIdleTime += dt;
+        } else if (!this.touchOrbitRecenter) {
+          this.touchOrbitIdleTime = 0;
+        }
+        if (this.touchOrbitRecenter || this.touchOrbitIdleTime >= 3.0) {
+          const recRate = this.touchOrbitRecenter ? 7.5 : 2.6;
+          const recFactor = 1 - Math.exp(-dt * recRate);
+          this.targetTouchYawOffset += angDiff(0, this.targetTouchYawOffset) * recFactor;
+          this.targetTouchPitch += (0 - this.targetTouchPitch) * recFactor;
+          if (
+            Math.abs(angDiff(0, this.targetTouchYawOffset)) < 0.004 &&
+            Math.abs(angDiff(0, this.touchYawOffset)) < 0.004 &&
+            Math.abs(this.targetTouchPitch) < 0.004 &&
+            Math.abs(this.touchPitch) < 0.004
+          ) {
+            this.touchYawOffset = 0;
+            this.targetTouchYawOffset = 0;
+            this.touchPitch = 0;
+            this.targetTouchPitch = 0;
+            this.touchOrbitRecenter = false;
+            this.touchOrbitIdleTime = 0;
+          }
+        }
+      }
+
+      const touchEase = 1 - Math.exp(-dt * (this.touchOrbitDragging ? 22 : 12));
+      this.touchYawOffset += (this.targetTouchYawOffset - this.touchYawOffset) * touchEase;
+      this.touchPitch += (this.targetTouchPitch - this.touchPitch) * touchEase;
     }
+
+    const activeYawOff = this.mouseLocked ? this.mouseYawOffset : this.touchYawOffset + this.mouseYawOffset;
+    const activePitch = clamp(
+      this.mouseLocked ? this.mousePitch : this.touchPitch + this.mousePitch,
+      -0.42,
+      0.72
+    );
+    const orbitBusy =
+      this.mouseLocked ||
+      this.touchOrbitDragging ||
+      Math.abs(angDiff(0, activeYawOff)) > 0.02 ||
+      Math.abs(activePitch) > 0.02;
 
     if (this.onFoot) {
       const W = this.W;
       if (this.isPraying) {
-        const angle = W.th - 0.65 + this.mouseYawOffset;
-        const pitch = this.mousePitch;
+        const angle = W.th - 0.65 + activeYawOff;
+        const pitch = activePitch;
         const rPray = 3.3 * Math.cos(pitch * 0.5);
         const hPray = Math.max(0.75, 1.85 + rPray * Math.sin(pitch) * 0.85);
         this._desCam.set(W.x - Math.sin(angle) * rPray, hPray, W.z - Math.cos(angle) * rPray);
         this._desLook.set(W.x, 0.85 - Math.sin(pitch) * 0.6, W.z);
-        this.camera.position.lerp(this._desCam, 1 - Math.exp(-dt * (this.mouseLocked ? 14 : 6)));
+        this.camera.position.lerp(this._desCam, 1 - Math.exp(-dt * (orbitBusy ? 15 : 6)));
         this._camLook.lerp(this._desLook, 1 - Math.exp(-dt * 16));
         this.camera.lookAt(this._camLook);
         if (Math.abs(this.camera.fov - 58) > 0.1) {
@@ -2473,36 +3023,38 @@ export class SamaanaGameEngine {
         }
         return;
       }
-      const followRate = this.mouseLocked ? 13 : 7;
+      const followRate = orbitBusy ? 13 : 7;
       this.camH += angDiff(W.th, this.camH) * (1 - Math.exp(-dt * followRate));
-      const pitch = this.mousePitch;
+      const pitch = activePitch;
       if (this.camMode === 3) {
         const ey = 1.62;
+        const viewAngle = W.th + activeYawOff;
         this.camera.position.set(W.x + Math.sin(W.th) * 0.18, ey, W.z + Math.cos(W.th) * 0.18);
         this.camera.lookAt(
-          W.x + Math.sin(W.th) * 8,
+          W.x + Math.sin(viewAngle) * 8,
           ey - 0.1 - Math.sin(pitch) * 4.5,
-          W.z + Math.cos(W.th) * 8
+          W.z + Math.cos(viewAngle) * 8
         );
       } else {
+        const viewAngle = this.camH + activeYawOff;
         const baseD = this.camMode === 2 ? 11 : 4.1;
         const baseH = this.camMode === 2 ? 15 : 2.15;
         const d = baseD * Math.cos(pitch * 0.55);
         const h = Math.max(0.7, baseH + d * Math.sin(pitch) * 0.85);
-        const fx = Math.sin(this.camH);
-        const fz = Math.cos(this.camH);
+        const fx = Math.sin(viewAngle);
+        const fz = Math.cos(viewAngle);
         this._desCam.set(W.x - fx * d, h, W.z - fz * d);
         this._desLook.set(
-          W.x + Math.sin(W.th) * 2.8,
+          W.x + fx * 2.2,
           1.35 - Math.sin(pitch) * 1.4,
-          W.z + Math.cos(W.th) * 2.8
+          W.z + fz * 2.2
         );
         if (this.camSnap) {
           this.camera.position.copy(this._desCam);
           this._camLook.copy(this._desLook);
           this.camSnap = false;
         } else {
-          this.camera.position.lerp(this._desCam, 1 - Math.exp(-dt * (this.mouseLocked ? 15 : 10)));
+          this.camera.position.lerp(this._desCam, 1 - Math.exp(-dt * (orbitBusy ? 16 : 10)));
           this._camLook.lerp(this._desLook, 1 - Math.exp(-dt * 18));
         }
         this.camera.lookAt(this._camLook);
@@ -2517,8 +3069,8 @@ export class SamaanaGameEngine {
     const C = CAMS[this.camMode];
     this.camH += angDiff(P.th, this.camH) * (1 - Math.exp(-dt * (this.camMode === 2 ? 2.5 : 4)));
     const tf = C.fov + Math.abs(P.v) * 0.3 + (this.isBoosting && !this.onFoot ? 8.5 : 0);
-    const yawOff = this.mouseYawOffset;
-    const pitch = this.mousePitch;
+    const yawOff = activeYawOff;
+    const pitch = activePitch;
     if (this.camMode === 3) {
       const lx = 0.38;
       const ly = this.cur.cy;
@@ -2547,8 +3099,8 @@ export class SamaanaGameEngine {
         this._camLook.copy(this._desLook);
         this.camSnap = false;
       } else {
-        this.camera.position.lerp(this._desCam, 1 - Math.exp(-dt * (this.mouseLocked ? 15 : 8)));
-        this._camLook.lerp(this._desLook, 1 - Math.exp(-dt * (this.mouseLocked ? 18 : 14)));
+        this.camera.position.lerp(this._desCam, 1 - Math.exp(-dt * (orbitBusy ? 18 : 8)));
+        this._camLook.lerp(this._desLook, 1 - Math.exp(-dt * (orbitBusy ? 20 : 14)));
       }
       if (this.camera.position.y < 0.8) this.camera.position.y = 0.8;
       this.camera.lookAt(this._camLook);
@@ -2615,6 +3167,14 @@ export class SamaanaGameEngine {
     window.parent.postMessage({ source: 'samaana-game', kind: 'leave' }, window.location.origin);
     this.resetOnline();
     this.online.roomStatus = 'لعب فردي';
+    this.pushHud(true);
+  }
+
+  teleport(x: number, z: number) {
+    this.P.x = x;
+    this.P.z = z;
+    this.P.v = 0;
+    this.camSnap = true;
     this.pushHud(true);
   }
 
@@ -2742,6 +3302,16 @@ export class SamaanaGameEngine {
 
     const pos = this.activePos;
     const distToVehicle = Math.round(Math.hypot(this.W.x - this.P.x, this.W.z - this.P.z));
+    let waypointDist = 0;
+    let waypointDirDeg = 0;
+    if (this.selectedPin) {
+      const wdx = this.selectedPin.x - pos.x;
+      const wdz = this.selectedPin.z - pos.z;
+      waypointDist = Math.round(Math.hypot(wdx, wdz));
+      const fwdDot = wdx * Math.sin(pos.th) + wdz * Math.cos(pos.th);
+      const rightDot = wdx * -Math.cos(pos.th) + wdz * Math.sin(pos.th);
+      waypointDirDeg = (Math.atan2(rightDot, fwdDot) * 180) / Math.PI;
+    }
     this.onHudUpdate({
       screen: this.screenState,
       curType: this.curType,
@@ -2764,6 +3334,7 @@ export class SamaanaGameEngine {
       roomStatus: this.online.roomStatus,
       onlineHudText: this.online.onlineHudText,
       onlineConnected: this.online.connected,
+      onlineMembers: this.online.members,
       roomCode: this.online.code,
       selectedPin: this.selectedPin,
       mapZoom: this.mapRenderer ? this.mapRenderer.getViewState().zoom : 1,
@@ -2779,6 +3350,17 @@ export class SamaanaGameEngine {
       mosqueName: this.nearMosque?.name || '',
       mouseLocked: this.mouseLocked,
       boosting: !this.onFoot && this.isBoosting,
+      turboState: this.turboState,
+      turboTimeLeft: Math.max(0, this.turboTimeLeft),
+      turboCooldownLeft: Math.max(0, this.turboCooldownLeft),
+      emergencyFuelAvailable: !this.onFoot && this.fuel <= 5,
+      isRaining: this.isRaining,
+      welcomeBannerVisible: this.welcomeBannerVisible,
+      cameraOrbited:
+        !this.mouseLocked &&
+        (Math.abs(angDiff(0, this.touchYawOffset)) > 0.08 || Math.abs(this.touchPitch) > 0.08),
+      waypointDist,
+      waypointDirDeg,
       loadError: this.loadError,
     });
   }
@@ -2859,6 +3441,9 @@ export class SamaanaGameEngine {
       speed: this.onFoot ? Math.abs(this.W.v) : Math.abs(this.P.v),
       r: this.onFoot ? 0.65 : this.cur.r,
     });
+    this.world.updateLivingResidents(dt, cullPos.x, cullPos.z);
+    this.world.updateSeaAndBoats(dt, cullPos.x, cullPos.z);
+    gameAudio.setSeaAmbiance(Math.max(0, 480 - cullPos.z), this.screenState === 'play' && !document.hidden);
     this.updateBloodEffects(dt);
     this.world.updateTrain(dt);
     this.world.windTime.value += dt;
@@ -2898,7 +3483,16 @@ export class SamaanaGameEngine {
       c.group.position.x = c.offsetX;
     }
     this.updateStreetLighting(dt);
+    this.updateRain(dt);
     this.updateEngineSound();
+
+    if (this.welcomeBannerVisible) {
+      this.welcomeBannerTimer -= dt;
+      if (this.welcomeBannerTimer <= 0) {
+        this.welcomeBannerVisible = false;
+        this.pushHud(true);
+      }
+    }
 
     if (this.screenState === 'play') {
       if (this.minimapCanvas && now - this.lastMinimapDraw >= 55) {
@@ -2934,11 +3528,23 @@ export class SamaanaGameEngine {
       if (this.screenState === 'play') this.hornOn();
     } else if (c === 'KeyC' && !e.repeat) {
       if (this.screenState === 'play') this.cycleCam();
-    } else if (c === 'KeyM' && !e.repeat) this.toggleMap();
-    else if ((c === 'KeyF' || c === 'KeyE') && !e.repeat) {
-      if (this.screenState === 'play') this.toggleFootMode();
-    } else if (c === 'KeyG' && !e.repeat) {
-      if (this.screenState === 'play' && this.onFoot && this.nearMosque) this.togglePray();
+    } else if ((c === 'KeyM' || c === 'KeyG') && !e.repeat) {
+      if (this.screenState === 'map') {
+        this.toggleMap();
+      } else if (this.screenState === 'play' && this.onFoot && this.nearMosque && c === 'KeyG') {
+        this.togglePray();
+      } else {
+        this.toggleMap();
+      }
+    } else if (c === 'KeyE' && !e.repeat) {
+      if (this.screenState === 'play') {
+        if (this.onFoot) this.playerGreet();
+      }
+    } else if (c === 'KeyF' && !e.repeat) {
+      if (this.screenState === 'play') {
+        if (this.onFoot) this.playerInteract();
+        else this.toggleFootMode();
+      }
     } else if (c === 'KeyR' && !e.repeat) {
       if (this.screenState === 'play') this.respawn();
     } else if ((c === 'Digit2' || c === 'Numpad2') && !e.repeat) {
@@ -2978,6 +3584,7 @@ export class SamaanaGameEngine {
   private onPointerWake = (e: PointerEvent) => {
     gameAudio.start();
     if (
+      e.pointerType === 'mouse' &&
       this.mouseLocked &&
       this.screenState === 'play' &&
       e.target === this.canvas &&
@@ -2989,6 +3596,54 @@ export class SamaanaGameEngine {
       } catch {
         // ignore
       }
+    }
+  };
+
+  private onCanvasPointerDown = (e: PointerEvent) => {
+    gameAudio.start();
+    if (this.screenState !== 'play' || this.mouseLocked) return;
+    if (e.target !== this.canvas) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (this.orbitPointerId !== null) return;
+    this.orbitPointerId = e.pointerId;
+    this.orbitLastX = e.clientX;
+    this.orbitLastY = e.clientY;
+    this.touchOrbitDragging = true;
+    this.touchOrbitIdleTime = 0;
+    this.touchOrbitRecenter = false;
+    try {
+      this.canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // window pointermove/pointerup fallback handles tracking cleanly
+    }
+  };
+
+  private onCanvasPointerMove = (e: PointerEvent) => {
+    if (e.pointerId !== this.orbitPointerId || this.screenState !== 'play' || this.mouseLocked) return;
+    const dx = clamp(e.clientX - this.orbitLastX, -90, 90);
+    const dy = clamp(e.clientY - this.orbitLastY, -90, 90);
+    this.orbitLastX = e.clientX;
+    this.orbitLastY = e.clientY;
+    if (dx === 0 && dy === 0) return;
+    const sensYaw = e.pointerType === 'mouse' ? 0.0042 : 0.0062;
+    const sensPitch = e.pointerType === 'mouse' ? 0.0032 : 0.0044;
+    this.targetTouchYawOffset -= dx * sensYaw;
+    this.targetTouchPitch = clamp(this.targetTouchPitch + dy * sensPitch, -0.34, 0.72);
+    this.touchOrbitIdleTime = 0;
+    this.touchOrbitRecenter = false;
+  };
+
+  private onCanvasPointerUp = (e: PointerEvent) => {
+    if (e.pointerId !== this.orbitPointerId) return;
+    this.orbitPointerId = null;
+    this.touchOrbitDragging = false;
+    this.touchOrbitIdleTime = 0;
+    try {
+      if (this.canvas.hasPointerCapture?.(e.pointerId)) {
+        this.canvas.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
     }
   };
 
@@ -3170,12 +3825,16 @@ export class SamaanaGameEngine {
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
     window.addEventListener('pointerdown', this.onPointerWake);
+    window.addEventListener('pointermove', this.onCanvasPointerMove);
+    window.addEventListener('pointerup', this.onCanvasPointerUp);
+    window.addEventListener('pointercancel', this.onCanvasPointerUp);
     window.addEventListener('message', this.onCloudMessage);
     document.addEventListener('mousemove', this.onMouseMove);
     document.addEventListener('pointerlockchange', this.onPointerLockChange);
     document.addEventListener('pointerlockerror', this.onPointerLockError);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
     document.addEventListener('contextmenu', this.onContextMenu);
+    this.canvas.addEventListener('pointerdown', this.onCanvasPointerDown);
     this.canvas.addEventListener('webglcontextlost', this.onWebGlContextLost);
     this.canvas.addEventListener('webglcontextrestored', this.onWebGlContextRestored);
   }
@@ -3248,12 +3907,16 @@ export class SamaanaGameEngine {
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
     window.removeEventListener('pointerdown', this.onPointerWake);
+    window.removeEventListener('pointermove', this.onCanvasPointerMove);
+    window.removeEventListener('pointerup', this.onCanvasPointerUp);
+    window.removeEventListener('pointercancel', this.onCanvasPointerUp);
     window.removeEventListener('message', this.onCloudMessage);
     document.removeEventListener('mousemove', this.onMouseMove);
     document.removeEventListener('pointerlockchange', this.onPointerLockChange);
     document.removeEventListener('pointerlockerror', this.onPointerLockError);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     document.removeEventListener('contextmenu', this.onContextMenu);
+    this.canvas.removeEventListener('pointerdown', this.onCanvasPointerDown);
     this.canvas.removeEventListener('webglcontextlost', this.onWebGlContextLost);
     this.canvas.removeEventListener('webglcontextrestored', this.onWebGlContextRestored);
     this.unlockMouse(true);

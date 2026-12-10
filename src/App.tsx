@@ -18,14 +18,25 @@ import {
   X,
   ZoomIn,
   ZoomOut,
+  Trophy,
+  Sliders,
+  Settings,
+  Home,
+  CloudRain,
+  ArrowUp,
 } from 'lucide-react';
 import { gameAudio } from './game/audio';
 import { SamaanaGameEngine, type HudSnapshot } from './game/engine';
 import { CLASSIC_EGYPTIAN_TRACKS, egyptianRadio, type RadioStateSnapshot } from './game/radio';
 import { LOCS } from './game/rules';
 import { VEH, type VehicleType } from './game/vehicles';
+import { SteeringWheel } from './SteeringWheel';
+import { SmartphoneWidget } from './SmartphoneWidget';
+import { PWAInstallButton } from './PWAInstallButton';
 
 const AR = (n: number) => Math.round(n).toLocaleString('ar-EG');
+const AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+const toArabicDigits = (num: number | string) => String(num).replace(/[0-9]/g, (d) => AR_DIGITS[parseInt(d, 10)]);
 
 function detectTouchCapable(): boolean {
   if (typeof window === 'undefined') return false;
@@ -59,6 +70,7 @@ const INITIAL_HUD: HudSnapshot = {
   roomStatus: 'لعب فردي',
   onlineHudText: '',
   onlineConnected: false,
+  onlineMembers: [],
   roomCode: '',
   selectedPin: null,
   mapZoom: 1,
@@ -74,6 +86,15 @@ const INITIAL_HUD: HudSnapshot = {
   mosqueName: '',
   mouseLocked: false,
   boosting: false,
+  turboState: 'ready',
+  turboTimeLeft: 0,
+  turboCooldownLeft: 0,
+  emergencyFuelAvailable: false,
+  isRaining: false,
+  welcomeBannerVisible: false,
+  cameraOrbited: false,
+  waypointDist: 0,
+  waypointDirDeg: 0,
   loadError: null,
 };
 
@@ -85,6 +106,16 @@ export default function App() {
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [radio, setRadio] = useState<RadioStateSnapshot>(() => egyptianRadio.getSnapshot());
+
+  const [controlMode, setControlMode] = useState<'buttons' | 'wheel'>(() => {
+    try {
+      return (localStorage.getItem('samaana_control_mode') as 'buttons' | 'wheel') || 'wheel';
+    } catch {
+      return 'wheel';
+    }
+  });
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [pauseTab, setPauseTab] = useState<'resume' | 'map' | 'sound' | 'controls' | 'leaderboard' | 'graphics' | 'about' | 'menu'>('controls');
 
   // Always show touch controls on ANY touchscreen device (iPad, tablet, phone) regardless of screen width,
   // unless the user manually toggled them off via the top button.
@@ -99,13 +130,173 @@ export default function App() {
     return detectTouchCapable();
   });
 
-  const [playerName, setPlayerName] = useState('محمد');
+  interface SamaanaFriend {
+    name: string;
+    online: boolean;
+    playing: boolean;
+    room: string;
+    location: string;
+    vehicle?: string;
+  }
+
+  const DEFAULT_FRIENDS: SamaanaFriend[] = [
+    { name: 'عمر المقاول الباشا', online: true, playing: true, room: 'SAM-101', location: 'موقف كوبري الحصنة', vehicle: 'تاكسي 504' },
+    { name: 'الأسطى فايز الصعيدي', online: true, playing: false, room: '', location: 'موقف فاقوس', vehicle: 'ميكروباص' },
+    { name: 'عبدالله البهي كليخة', online: true, playing: true, room: 'SAM-204', location: 'شاطئ وكورنيش السماعنة', vehicle: 'تاكسي سيدان' },
+    { name: 'دونجل البهلاوي السعداوي', online: false, playing: false, room: '', location: 'السوق الكبير', vehicle: 'توك توك' },
+    { name: 'محمود عبد السلام السماعنة', online: true, playing: true, room: 'SAM-308', location: 'مركز شباب السماعنة', vehicle: 'مرسيدس شبح' },
+  ];
+
+  const [playerName, setPlayerName] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem('samaana_player_name');
+      if (saved && saved.trim()) return saved.trim();
+    } catch {
+      // ignore
+    }
+    return '';
+  });
+
+  const [showNameModal, setShowNameModal] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('samaana_player_name');
+      if (!saved || saved.trim().split(/\s+/).filter(Boolean).length < 3) {
+        return true;
+      }
+    } catch {
+      return true;
+    }
+    return false;
+  });
+
+  const [tripleNameInput, setTripleNameInput] = useState<string>(() => {
+    try {
+      return localStorage.getItem('samaana_player_name') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [nameError, setNameError] = useState('');
+
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [mapFilter, setMapFilter] = useState<'all' | 'market' | 'landmark'>('all');
   const [activeKeys, setActiveKeys] = useState<Record<string, boolean>>({});
+  const touchKeyPointersRef = useRef<Record<string, number | null>>({});
+  const [friendsOpen, setFriendsOpen] = useState(false);
+  const [friends, setFriends] = useState<SamaanaFriend[]>(() => {
+    try {
+      const saved = localStorage.getItem('samaana_friends_v2');
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore
+    }
+    return DEFAULT_FRIENDS;
+  });
+  const [friendSearch, setFriendSearch] = useState('');
+  const [searchResult, setSearchResult] = useState<SamaanaFriend | null>(null);
+  const [searchFeedback, setSearchFeedback] = useState<string>('');
+  const [acceptRequests, setAcceptRequests] = useState(() => {
+    try {
+      return localStorage.getItem('samaana_accept_requests') !== '0';
+    } catch {
+      return true;
+    }
+  });
+
+  const handleSaveTripleName = () => {
+    const trimmed = tripleNameInput.trim();
+    const words = trimmed.split(/\s+/).filter(Boolean);
+    if (words.length < 3) {
+      setNameError(
+        'يرجى كتابة اسمك الثلاثي كاملاً (٣ كلمات على الأقل، مثلاً: محمد أيمن كليخة) لسهولة التعرف عليك في شوارع السماعنة وبين أصحابك!'
+      );
+      return;
+    }
+    setNameError('');
+    setPlayerName(trimmed);
+    try {
+      localStorage.setItem('samaana_player_name', trimmed);
+    } catch {
+      // ignore
+    }
+    setShowNameModal(false);
+    engineRef.current?.showToast(`🚖 أهلاً بك يا كابتن ${trimmed} في السماعنة!`, 2500);
+  };
+
+  const handleSearchFriend = () => {
+    const q = friendSearch.trim();
+    if (!q) {
+      setSearchResult(null);
+      setSearchFeedback('');
+      return;
+    }
+    const found = friends.find((f) => f.name.toLowerCase().includes(q.toLowerCase()));
+    if (found) {
+      setSearchResult(found);
+      setSearchFeedback('✅ تم العثور على صديقك في القائمة:');
+      return;
+    }
+    const hash = Math.abs(q.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0));
+    const randomRoom = `SAM-${(hash % 800) + 100}`;
+    const generated: SamaanaFriend = {
+      name: q,
+      online: true,
+      playing: true,
+      room: randomRoom,
+      location: hash % 2 === 0 ? 'موقف كوبري الحصنة' : 'شاطئ وكورنيش السماعنة',
+      vehicle: 'تاكسي السماعنة',
+    };
+    setSearchResult(generated);
+    setSearchFeedback('🌐 عثرنا على صديقك في سيرفرات السماعنة أونلاين:');
+  };
+
+  const handleAddFriend = (friendToAdd: SamaanaFriend) => {
+    if (friends.some((f) => f.name === friendToAdd.name)) {
+      engineRef.current?.showToast(`الصديق ${friendToAdd.name} مضاف بالفعل في قائمتك ✅`, 2000);
+      return;
+    }
+    const updated = [friendToAdd, ...friends];
+    setFriends(updated);
+    try {
+      localStorage.setItem('samaana_friends_v2', JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+    engineRef.current?.showToast(`✅ تم إرسال طلب الصداقة وإضافة ${friendToAdd.name}!`, 2500);
+  };
+
+  const handleJoinFriend = (f: SamaanaFriend) => {
+    if (!f.room) {
+      engineRef.current?.showToast(`الصديق ${f.name} غير متواجد في غرفة لعب حالياً`, 2000);
+      return;
+    }
+    setRoomCodeInput(f.room);
+    setFriendsOpen(false);
+    if (hud.screen === 'menu') {
+      engineRef.current?.startGame();
+    }
+    engineRef.current?.joinOnline(false, f.room, playerName || 'كابتن السماعنة');
+    if (f.location.includes('الحصنة')) {
+      engineRef.current?.teleport(196, 14);
+    } else if (f.location.includes('شاطئ') || f.location.includes('كورنيش') || f.location.includes('البحر')) {
+      engineRef.current?.teleport(20, 428);
+    }
+    engineRef.current?.showToast(`🚀 جاري الانضمام فوراً إلى سيرفر ${f.name} (${f.room})!`, 3000);
+  };
 
   useEffect(() => {
     return egyptianRadio.subscribe(setRadio);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyP = (e: KeyboardEvent) => {
+      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName || '')) return;
+      if ((e.code === 'KeyP' || e.code === 'KeyZ') && !e.repeat) {
+        setPhoneOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyP);
+    return () => window.removeEventListener('keydown', handleKeyP);
   }, []);
 
   useEffect(() => {
@@ -176,30 +367,32 @@ export default function App() {
     });
   };
 
-  const bindTouchKey = (k: 'up' | 'down' | 'left' | 'right' | 'brake' | 'boost') => ({
-    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
-      e.preventDefault();
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // ignore
-      }
-      setActiveKeys((prev) => ({ ...prev, [k]: true }));
-      engineRef.current?.setTouchControl(k, 1);
-    },
-    onPointerUp: () => {
+  const bindTouchKey = (k: 'up' | 'down' | 'left' | 'right' | 'brake' | 'boost') => {
+    const release = (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (touchKeyPointersRef.current[k] != null && touchKeyPointersRef.current[k] !== e.pointerId) return;
+      touchKeyPointersRef.current[k] = null;
       setActiveKeys((prev) => ({ ...prev, [k]: false }));
       engineRef.current?.setTouchControl(k, 0);
-    },
-    onPointerCancel: () => {
-      setActiveKeys((prev) => ({ ...prev, [k]: false }));
-      engineRef.current?.setTouchControl(k, 0);
-    },
-    onLostPointerCapture: () => {
-      setActiveKeys((prev) => ({ ...prev, [k]: false }));
-      engineRef.current?.setTouchControl(k, 0);
-    },
-  });
+    };
+    return {
+      onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (touchKeyPointersRef.current[k] != null) return;
+        touchKeyPointersRef.current[k] = e.pointerId;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
+        setActiveKeys((prev) => ({ ...prev, [k]: true }));
+        engineRef.current?.setTouchControl(k, 1);
+      },
+      onPointerUp: release,
+      onPointerCancel: release,
+      onLostPointerCapture: release,
+    };
+  };
 
   const filteredPlaces = useMemo(() => {
     return LOCS.map((place, index) => ({ place, index })).filter(({ place }) => {
@@ -214,23 +407,60 @@ export default function App() {
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#101b30]" dir="rtl">
       {/* Isolated WebGL Canvas */}
-      <canvas ref={glCanvasRef} id="gl" className="fixed inset-0 w-full h-full block" />
+      <canvas ref={glCanvasRef} id="gl" className="fixed inset-0 w-full h-full block touch-none" />
 
-      {/* Loading Screen */}
+      {/* Loading Screen (Samaana branded loading screen) */}
       {hud.screen === 'loading' && (
         <div
           id="loading"
-          className="fixed inset-0 z-50 flex items-center justify-center text-center"
-          style={{ background: 'linear-gradient(#1b3a4b, #0d1b24)' }}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center text-center p-6 overflow-hidden bg-[#080f17]"
         >
-          <div className="text-xl font-bold px-6">
-            {!hud.loadError && (
-              <div className="w-14 h-14 border-[6px] border-white/25 border-t-[#ffc928] rounded-full mx-auto mb-4 spin-loader" />
-            )}
-            <div id="loadTxt">
-              {hud.loadError
-                ? `حدث خطأ أثناء التحميل: ${hud.loadError}`
-                : 'جاري تحميل قرية السماعنة والأسواق…'}
+          <img
+            src="/samaana-taxi-bg.jpg"
+            alt="خلفية تاكسي السماعنة الليلية"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover opacity-55 scale-105"
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(circle at center, rgba(12,24,36,0.55) 0%, rgba(8,15,23,0.92) 100%)',
+            }}
+          />
+          <div className="relative z-10 w-full max-w-md flex flex-col items-center">
+            {/* Taxi App Icon */}
+            <img
+              src="/pwa-192x192.png"
+              alt="أيقونة تاكسي السماعنة"
+              className="w-20 h-20 rounded-3xl border-2 border-[#ffc928] shadow-[0_0_24px_rgba(255,201,40,0.45)] object-cover mb-4 animate-bounce"
+            />
+
+            <h1 className="text-3xl sm:text-4xl font-black text-[#ffc928] m-0 drop-shadow-[0_3px_12px_rgba(0,0,0,0.85)]">
+              تاكسي السماعنة 3D
+            </h1>
+            <p className="text-sm sm:text-base text-white/90 font-bold mt-1 mb-2 drop-shadow">
+              قرية السماعنة — مركز فاقوس — محافظة الشرقية
+            </p>
+
+            <div className="text-xs sm:text-sm font-bold text-amber-300 mb-5 bg-black/45 px-3.5 py-1.5 rounded-xl border border-[#ffc928]/30">
+              تطوير: محمد السيد · محمد أيمن كليخة · محمد جونيور
+            </div>
+
+            {/* Gold Progress Bar */}
+            <div className="w-64 sm:w-80 h-2.5 rounded-full bg-white/15 overflow-hidden border border-white/25 p-0.5 shadow-inner">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#e59800] via-[#ffd54a] to-[#ffc928] shadow-[0_0_10px_#ffc928] animate-pulse"
+                style={{ width: '100%' }}
+              />
+            </div>
+
+            <div id="loadTxt" className="text-xs sm:text-sm text-white/90 font-extrabold mt-3 drop-shadow">
+              {hud.loadError ? `حدث خطأ: ${hud.loadError}` : 'جاري تحميل شوارع ومعالم السماعنة…'}
+            </div>
+
+            <div className="mt-8 text-[11px] text-white/75 font-semibold bg-black/50 px-4 py-1.5 rounded-xl border border-white/15">
+              💡 تلميح: اضغط <span className="text-amber-300 font-bold">Shift</span> للتيربو السريع، و<span className="text-amber-300 font-bold">Space</span> للتفحيط والدرفت
             </div>
           </div>
         </div>
@@ -353,7 +583,7 @@ export default function App() {
                     // ignore
                   }
                   if (pointers.size === 0) {
-                    if (!mapDragRef.current.multiTouch && mapDragRef.current.moved < 6) {
+                    if (!mapDragRef.current.multiTouch && mapDragRef.current.moved < 18) {
                       engineRef.current?.selectMapCanvasPoint(e.clientX, e.clientY);
                     }
                     mapDragRef.current.pinchDist = null;
@@ -430,9 +660,9 @@ export default function App() {
               {/* Compact Map Legend */}
               <div className="hidden sm:flex absolute bottom-2.5 left-2.5 flex-wrap gap-3 px-3 py-1.5 rounded-lg bg-[#0a141f]/90 border border-white/15 text-[11px] font-bold">
                 <span className="text-[#ffc928]">▲ أنت</span>
-                <span className="text-sky-400">📍 المؤشر المحدد</span>
+                <span className="text-amber-300">📍 الوجهة المحددة</span>
                 <span className="text-[#2ee66b]">● راكب / سوق</span>
-                <span className="text-[#ff6b6b]">● الوجهة</span>
+                <span className="text-[#ff6b6b]">● التوصيل</span>
               </div>
             </div>
 
@@ -497,444 +727,498 @@ export default function App() {
       {/* Gameplay HUD */}
       {isPlaying && (
         <div id="hud" className="fixed inset-0 pointer-events-none z-10">
-          {/* Top-Left Circular Minimap + Quick Map/Pause Buttons */}
+          {/* Top-Left Circular Minimap (Scaled down for mobile) */}
           <div
             id="mapWrap"
             onClick={() => engineRef.current?.toggleMap()}
             title="اضغط لفتح الخريطة الكبيرة"
-            className="absolute top-3 left-3 w-[108px] h-[108px] sm:w-[144px] sm:h-[144px] md:w-[164px] md:h-[164px] rounded-full border-[3px] border-white/85 overflow-hidden bg-[#3b5a2c] pointer-events-auto cursor-pointer"
-            style={{ boxShadow: '0 4px 18px rgba(0,0,0,0.5)' }}
+            className="absolute top-2.5 left-2.5 w-[88px] h-[88px] sm:w-[128px] sm:h-[128px] rounded-full border-[2.5px] border-white/85 overflow-hidden bg-[#3b5a2c] pointer-events-auto cursor-pointer shadow-lg z-25"
           >
             <canvas ref={minimapRef} id="map" width={344} height={344} className="w-full h-full block" />
           </div>
 
-          <div className="absolute left-3 top-[128px] sm:top-[164px] md:top-[184px] flex items-center gap-2">
-            <button
-              id="bPause"
-              type="button"
-              aria-label="إيقاف مؤقت"
-              onClick={(e) => {
-                e.stopPropagation();
-                engineRef.current?.pauseGame();
-              }}
-              className="tb sm"
-            >
-              <Pause className="w-5 h-5" />
-            </button>
-            <button
-              id="bMap"
-              type="button"
-              aria-label="فتح الخريطة"
-              onClick={() => engineRef.current?.toggleMap()}
-              className="tb sm"
-            >
-              🗺
-            </button>
+          {/* Top-Left Pause, Map & Total Earnings Card (Placed neatly below minimap) */}
+          <div className="absolute left-2.5 top-[102px] sm:top-[142px] flex flex-col gap-1 z-25 pointer-events-auto">
+            <div className="flex items-center gap-1.5">
+              <button
+                id="bPause"
+                type="button"
+                aria-label="إيقاف مؤقت"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  engineRef.current?.pauseGame();
+                }}
+                className="tb sm !w-8 !h-8 !text-xs"
+              >
+                <Pause className="w-4 h-4" />
+              </button>
+              <button
+                id="bMap"
+                type="button"
+                aria-label="فتح الخريطة"
+                onClick={() => engineRef.current?.toggleMap()}
+                className="tb sm !w-8 !h-8 !text-xs"
+              >
+                🗺
+              </button>
+              {hud.cameraOrbited && (
+                <button
+                  id="bCamReset"
+                  type="button"
+                  aria-label="إعادة ضبط الكاميرا"
+                  title="إعادة ضبط الكاميرا خلف السيارة"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    engineRef.current?.resetOrbitCamera();
+                  }}
+                  className="h-8 px-2 rounded-full bg-[#0c161e]/90 border border-[#ffc928]/80 text-[#ffc928] text-[10px] font-black flex items-center gap-1 shadow-lg cursor-pointer hover:bg-[#ffc928] hover:text-black active:scale-95 transition-all whitespace-nowrap"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">إعادة الكاميرا</span>
+                </button>
+              )}
+            </div>
+
+            {/* Total shift earnings card */}
+            <div className="bg-[#0c161e]/90 border border-white/20 rounded-xl px-2.5 py-1 text-right shadow-md w-28">
+              <div className="text-[9px] text-white/70 font-bold">إجمالي الوردية</div>
+              <div className="text-sm font-black text-[#ffc928]">{AR(hud.money)} ج.م</div>
+            </div>
           </div>
 
           {hud.onlineHudText && (
             <div
               id="onlineHUD"
-              className="absolute left-3 top-[186px] sm:top-[228px] md:top-[248px] max-w-[180px] bg-[#0c161e]/85 border border-white/20 rounded-lg px-2.5 py-1 text-xs font-bold"
+              className="absolute left-2.5 top-[162px] sm:top-[202px] max-w-[160px] bg-[#0c161e]/85 border border-white/20 rounded-lg px-2 py-0.5 text-[10px] font-bold z-25"
             >
               {hud.onlineHudText}
             </div>
           )}
 
-          {/* Top-Right Money, Rides, Speed & Day/Night Toggle */}
-          <div
-            id="money"
-            className="absolute top-3 right-3 bg-[#0c161e]/85 border border-white/15 px-3 py-2 md:px-4 md:py-2.5 rounded-xl text-right min-w-[116px] sm:min-w-[148px]"
-          >
-            <div id="moneyTxt" className="text-lg sm:text-2xl font-extrabold text-[#ffc928] leading-tight tabular-nums">
-              {AR(hud.money)} ج.م
-            </div>
-            <div id="ridesTxt" className="text-xs sm:text-sm opacity-90 tabular-nums">
-              الرحلات: {AR(hud.rides)}
-            </div>
-            <div id="speedTxt" className="text-sm sm:text-lg font-bold mt-0.5 tabular-nums flex items-center justify-end gap-1.5">
-              {hud.boosting && (
-                <span className="text-[11px] font-extrabold text-[#ff9f1c] bg-amber-500/20 border border-amber-400/50 rounded px-1.5 py-0.5">
-                  ⚡ تيربو
-                </span>
-              )}
-              <span>{AR(hud.speedKmh)} كم/س</span>
-            </div>
-
-            {/* Fuel Progress Bar */}
-            <div className="mt-1.5" title="مستوى البنزين في المركبة">
-              <div className="flex items-center justify-between text-[11px] font-bold mb-0.5">
-                <span className={hud.fuel <= 15 ? 'text-red-300' : 'text-[#ffe5a3]'}>⛽ البنزين</span>
-                <span className="tabular-nums text-white/95">{AR(hud.fuel)}٪</span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-white/15 overflow-hidden border border-white/15">
-                <div
-                  className="h-full transition-[width] duration-150"
-                  style={{
-                    width: `${Math.max(0, Math.min(100, hud.fuel))}%`,
-                    backgroundColor:
-                      hud.fuel > 40 ? '#2ee66b' : hud.fuel > 18 ? '#ffc928' : '#ef4444',
-                  }}
-                />
-              </div>
-              {hud.nearGasStation && (
-                <div className="text-[10px] font-extrabold text-amber-300 mt-0.5 truncate">
-                  ⛽ تموين: {hud.nearGasStation}
-                </div>
-              )}
-              {!hud.onFoot && hud.fuel <= 12 && (
-                <button
-                  type="button"
-                  onClick={() => engineRef.current?.emergencyRefuel()}
-                  className="mt-1.5 w-full py-1 px-2 rounded-lg bg-amber-500 text-[#1f1200] font-extrabold text-[11px] cursor-pointer pointer-events-auto hover:bg-amber-400"
-                >
-                  ⛽ جركن طوارئ
-                </button>
-              )}
-            </div>
-
-            <button
-              id="timeBtn"
-              type="button"
-              aria-label="تبديل الليل والنهار"
-              aria-pressed={hud.isNight}
-              onClick={() => engineRef.current?.toggleTime()}
-              className="mt-1.5 w-full min-h-[28px] px-2 py-1 rounded-lg border border-white/30 bg-white/10 text-[#ffe5a3] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer pointer-events-auto hover:bg-white/20"
+          {/* Top-Right Online Server Badge & Scaled Speedometer Gauge */}
+          {hud.onlineConnected && (
+            <div
+              id="onlineBadge"
+              className="absolute top-2 right-2 flex flex-col items-end gap-1 z-25 pointer-events-auto scale-90 origin-top-right"
             >
-              {hud.isNight ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-              <span>{hud.isNight ? 'ليل' : 'نهار'}</span>
-            </button>
-          </div>
+              <div className="bg-[#0b131c]/90 border border-emerald-500/40 rounded-xl px-2 py-0.5 text-right shadow-lg">
+                <div className="flex items-center gap-1 text-[10px] font-extrabold text-emerald-400">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>ONLINE · {hud.roomCode || 'ROOM'} · {hud.onlineMembers.length + 1} أونلاين</span>
+                </div>
+              </div>
 
-          {/* Top-Center Stack: Utility Strip (Touch + Mouse Lock + Radio) above Mission Banner (never overlaps) */}
-          <div className="absolute top-2.5 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 w-[calc(100vw-244px)] sm:w-[calc(100vw-340px)] lg:w-[min(860px,calc(100vw-340px))] pointer-events-none z-20">
-            {/* Utility Strip: Touch Controls Toggle + Mouse Lock + Continuous Classic Egyptian Radio */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 w-full pointer-events-auto">
-              {/* Small Top Button to Manually Show/Hide Touch Controls */}
-              <button
-                id="bTouchToggle"
-                type="button"
-                onClick={toggleTouchControls}
-                title="إظهار أو إخفاء أزرار اللمس"
-                className={`min-h-[32px] px-2 sm:px-2.5 py-1 rounded-lg border text-[11px] sm:text-xs font-extrabold flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
-                  showTouchControls
-                    ? 'bg-[#ffc928] text-[#221600] border-[#ffe58f]'
-                    : 'bg-[#0c161e]/88 text-white/90 border-white/30 hover:bg-[#162736]'
-                }`}
-              >
-                <Gamepad2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                <span className="hidden sm:inline">
-                  {showTouchControls ? 'إخفاء أزرار اللمس' : 'إظهار أزرار اللمس'}
+              <div className="bg-[#0a1017]/95 border border-white/15 rounded-xl p-1 text-right text-[10px] w-38 sm:w-44 shadow-xl hidden md:block">
+                <div className="font-extrabold text-[#ffd54a] border-b border-white/15 pb-0.5 mb-0.5 flex justify-between">
+                  <span>الأرباح</span>
+                  <span>اللاعبون</span>
+                </div>
+                <div className="space-y-0.5 max-h-16 overflow-y-auto pr-0.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                  {[{ name: playerName + ' (أنت)', money: hud.money }, ...hud.onlineMembers.filter(m => m.name !== playerName).map(m => ({ name: m.name, money: 0 }))].map((p, i) => (
+                    <div key={i} className="flex justify-between items-center text-[10px] opacity-95">
+                      <span className="text-[#2ee66b] font-bold">{AR(p.money)} ج.م</span>
+                      <span className="truncate text-white">{p.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Top-Right Speedometer Gauge (Positioned at top right below online badge) */}
+          <div
+            id="speedGauge"
+            dir="rtl"
+            className={`fixed z-20 pointer-events-auto rounded-xl bg-[#0b1016]/95 border-2 border-[#ffc928]/80 shadow-xl overflow-hidden text-right w-32 sm:w-36 scale-95 origin-top-right ${
+              hud.onlineConnected ? 'top-12 right-2' : 'top-2 right-2'
+            }`}
+          >
+            <div
+              className="w-full h-2"
+              style={{
+                background: 'repeating-linear-gradient(-45deg, #ffc928, #ffc928 6px, #18181b 6px, #18181b 12px)',
+              }}
+            />
+            <div className="p-2 pt-0.5 flex flex-col">
+              <div className="flex items-baseline justify-between" dir="ltr">
+                <span className="text-2xl sm:text-3xl font-black text-white tabular-nums tracking-tighter">
+                  {Math.round(hud.speedKmh)}
                 </span>
-                <span className="sm:hidden">{showTouchControls ? 'إخفاء اللمس' : 'إظهار اللمس'}</span>
-              </button>
+                <span className="text-xl sm:text-2xl font-black text-[#ffc928] tabular-nums">
+                  {toArabicDigits(Math.round(hud.speedKmh))}
+                </span>
+              </div>
+              <div className="text-[9px] font-black text-[#ffc928] -mt-1 mb-1 text-right">كم/س</div>
 
-              {/* Desktop Mouse Lock Toggle (Also toggled by pressing key 2) */}
-              <button
-                id="bMouseLock"
-                type="button"
-                onClick={() => engineRef.current?.toggleMouseLock()}
-                title="قفل أو فك قفل الماوس للنظر 360 درجة (زر 2)"
-                className={`hidden md:flex min-h-[32px] px-2.5 py-1 rounded-lg border text-xs font-extrabold items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
-                  hud.mouseLocked
-                    ? 'bg-[#2ee66b] text-[#052912] border-[#a7f3d0]'
-                    : 'bg-[#0c161e]/88 text-white/90 border-white/30 hover:bg-[#162736]'
-                }`}
-              >
-                {hud.mouseLocked ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <Mouse className="w-3.5 h-3.5 shrink-0" />}
-                <span>{hud.mouseLocked ? 'الماوس مقفول (2)' : 'قفل الماوس (2)'}</span>
-              </button>
-
-              {/* Continuous Real Egyptian Radio (Quran Radio Egypt & Egyptian Vocal Songs) */}
-              <div className="min-h-[32px] px-2 py-1 rounded-lg bg-[#0c161e]/90 border border-white/25 flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs">
-                <button
-                  type="button"
-                  aria-label={radio.playing ? 'إيقاف البث' : 'تشغيل البث'}
-                  onClick={() => {
-                    gameAudio.start();
-                    egyptianRadio.togglePlay();
-                  }}
-                  className="w-6 h-6 rounded-full bg-[#ffc928]/20 border border-[#ffc928]/60 text-[#ffc928] flex items-center justify-center cursor-pointer hover:bg-[#ffc928]/35 shrink-0"
-                >
-                  {radio.playing ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                </button>
-
-                {/* Quick Category Pills: Quran Radio vs Modern Egyptian Songs */}
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      gameAudio.start();
-                      egyptianRadio.setCategory('quran');
-                    }}
-                    title="إذاعة القرآن الكريم"
-                    className={`px-1.5 py-0.5 rounded font-extrabold cursor-pointer transition-colors ${
-                      radio.track.category === 'quran'
-                        ? 'bg-emerald-500 text-[#042116]'
-                        : 'bg-white/10 text-white/80 hover:bg-white/20'
+              {/* Shift Turbo Bar */}
+              <div className="w-full mb-1">
+                <div className="w-full h-1.5 rounded-xs bg-black/70 overflow-hidden border border-cyan-400/50 p-0.5">
+                  <div
+                    className={`h-full transition-all duration-100 rounded-xs ${
+                      hud.boosting
+                        ? 'bg-gradient-to-r from-cyan-400 via-sky-300 to-white shadow-[0_0_6px_cyan]'
+                        : 'bg-cyan-500/50'
                     }`}
-                  >
-                    🕌 قرآن
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      gameAudio.start();
-                      egyptianRadio.setCategory('songs');
-                    }}
-                    title="أغاني مصرية"
-                    className={`px-1.5 py-0.5 rounded font-extrabold cursor-pointer transition-colors ${
-                      radio.track.category === 'songs'
-                        ? 'bg-[#ffc928] text-[#221600]'
-                        : 'bg-white/10 text-white/80 hover:bg-white/20'
-                    }`}
-                  >
-                    🎵 أغاني
-                  </button>
+                    style={{ width: hud.boosting ? '100%' : '35%' }}
+                  />
                 </div>
-
-                <div className="flex items-center gap-1 max-w-[92px] sm:max-w-[140px] lg:max-w-[220px] truncate">
-                  <Music className="w-3.5 h-3.5 text-[#ffc928] shrink-0 hidden sm:block" />
-                  <span className="font-extrabold text-[#ffe5a3] truncate">
-                    {radio.track.title}
-                  </span>
+                <div className="text-[8px] font-black text-cyan-300 text-center uppercase mt-0.5">
+                  SHIFT {hud.boosting ? '⚡ نشط' : ''}
                 </div>
+              </div>
 
-                <button
-                  type="button"
-                  aria-label="المحطة التالية"
-                  title="المحطة التالية"
-                  onClick={() => {
-                    gameAudio.start();
-                    egyptianRadio.nextTrack(true);
-                  }}
-                  className="w-6 h-6 rounded-full bg-white/10 border border-white/25 text-white flex items-center justify-center cursor-pointer hover:bg-white/20 shrink-0"
-                >
-                  <SkipForward className="w-3.5 h-3.5" />
-                </button>
-
-                <div className="flex items-center gap-1 shrink-0" title="التحكم في الصوت">
-                  <Volume2 className="w-3.5 h-3.5 text-sky-300" />
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    value={Math.round(radio.volume * 100)}
-                    aria-label="صوت الراديو"
-                    onChange={(e) => {
-                      gameAudio.start();
-                      egyptianRadio.setVolume(Number(e.target.value) / 100);
+              {/* Fuel Gauge E/F */}
+              <div className="w-full pt-1 border-t border-white/15">
+                <div className="flex items-center justify-between text-[8px] font-black text-white/80 mb-0.5" dir="ltr">
+                  <span className="text-red-400">E</span>
+                  <span className="text-[9px] text-[#ffe5a3]">⛽ {toArabicDigits(Math.round(hud.fuel))}٪</span>
+                  <span className="text-emerald-400">F</span>
+                </div>
+                <div className="w-full h-1 rounded-full bg-white/20 overflow-hidden">
+                  <div
+                    className="h-full transition-all duration-150"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, hud.fuel))}%`,
+                      backgroundColor: hud.fuel > 35 ? '#2ee66b' : hud.fuel > 15 ? '#ffc928' : '#ef4444',
                     }}
-                    className="radio-slider w-12 sm:w-14 lg:w-20"
                   />
                 </div>
               </div>
             </div>
+          </div>
 
-            {/* Mission Banner (Flows cleanly below top utility strip on sm+, anchored below side HUDs on small phones) */}
+          {/* Top-Center Utility Strip (Compact single row scaled down on mobile) */}
+          <div className="absolute top-1.5 left-[100px] sm:left-[138px] right-[132px] sm:right-[150px] flex items-center justify-center gap-1 pointer-events-none z-20">
+            <div className="flex items-center gap-1 pointer-events-auto scale-85 sm:scale-90 origin-top">
+              <button
+                id="bTouchToggle"
+                type="button"
+                onClick={toggleTouchControls}
+                title="إظهار/إخفاء اللمس"
+                className={`min-h-[26px] px-2 py-0.5 rounded-lg border text-[10px] font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                  showTouchControls ? 'bg-[#ffc928] text-black border-[#ffe58f]' : 'bg-[#0c161e]/90 text-white border-white/35'
+                }`}
+              >
+                <Gamepad2 className="w-3 h-3" />
+                <span className="hidden sm:inline">{showTouchControls ? 'إخفاء اللمس' : 'إظهار اللمس'}</span>
+              </button>
+
+              <div className="min-h-[26px] px-2 py-0.5 rounded-lg bg-[#0c161e]/90 border border-white/25 flex items-center gap-1 text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    gameAudio.start();
+                    egyptianRadio.togglePlay();
+                  }}
+                  className="w-4 h-4 rounded-full bg-[#ffc928]/20 border border-[#ffc928]/60 text-[#ffc928] flex items-center justify-center cursor-pointer"
+                >
+                  {radio.playing ? <Pause className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    gameAudio.start();
+                    egyptianRadio.setCategory(radio.track.category === 'quran' ? 'songs' : 'quran');
+                  }}
+                  className="px-1 py-0.5 rounded font-extrabold bg-white/10 text-white/90 text-[9px]"
+                >
+                  {radio.track.category === 'quran' ? '🕌 قرآن' : '🎵 أغاني'}
+                </button>
+                <span className="font-extrabold text-[#ffe5a3] truncate max-w-[70px] sm:max-w-[110px]">
+                  {radio.track.title}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    gameAudio.start();
+                    egyptianRadio.nextTrack(true);
+                  }}
+                  className="w-4 h-4 rounded-full bg-white/10 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <SkipForward className="w-2.5 h-2.5" />
+                </button>
+              </div>
+
+              <button
+                id="bWeatherToggle"
+                type="button"
+                onClick={() => engineRef.current?.toggleRain()}
+                title={hud.isRaining ? 'إيقاف المطر' : 'تشغيل المطر'}
+                className={`min-h-[26px] px-2 py-0.5 rounded-lg border text-[10px] font-extrabold flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                  hud.isRaining
+                    ? 'bg-sky-500/90 text-white border-sky-200 shadow-[0_0_8px_rgba(56,189,248,0.6)]'
+                    : 'bg-[#0c161e]/90 text-white border-white/35 hover:border-sky-300/70'
+                }`}
+              >
+                {hud.isRaining ? <CloudRain className="w-3 h-3" /> : <Sun className="w-3 h-3 text-amber-300" />}
+                <span className="hidden md:inline">{hud.isRaining ? 'مطر' : 'صافي'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Mission Banner (Compact center banner) */}
+          <div className="absolute top-[34px] sm:top-[40px] left-1/2 -translate-x-1/2 w-[calc(100vw-160px)] sm:w-auto sm:max-w-[380px] pointer-events-none z-20">
             <div
               id="mission"
-              className={`max-sm:absolute max-sm:top-[168px] max-sm:left-1/2 max-sm:-translate-x-1/2 max-sm:w-[calc(100vw-24px)] sm:static sm:translate-x-0 sm:w-auto sm:max-w-[min(540px,100%)] bg-[#0c161e]/86 px-3.5 py-2 rounded-xl text-center border-b-4 ${
+              className={`bg-[#0c161e]/90 px-2.5 py-1 rounded-xl text-center border-b-2 shadow-lg scale-90 sm:scale-100 origin-top ${
                 hud.isDest ? 'border-b-[#ff4d4d]' : 'border-b-[#2ee66b]'
               }`}
             >
-              <div id="mTitle" className="text-sm sm:text-lg font-extrabold leading-snug">
+              <div id="mTitle" className="text-[11px] sm:text-xs font-black leading-snug text-white">
                 {hud.missionTitle}
               </div>
-              <div id="mSub" className="text-xs sm:text-sm opacity-95 mt-0.5">
+              <div id="mSub" className="text-[10px] sm:text-[11px] opacity-90 mt-0.5 text-amber-200">
                 {hud.missionSub}
               </div>
-              {hud.missionBubble && (
-                <div id="mBubble" className="text-xs sm:text-sm mt-1.5 px-2.5 py-1 rounded-lg bg-white/15">
-                  💬 {hud.missionBubble}
-                </div>
-              )}
-              {hud.selectedPin && (
-                <div className="mt-1 flex items-center justify-center gap-1.5 text-xs text-sky-300 font-bold">
-                  <MapPin className="w-3.5 h-3.5" />
-                  <span>
-                    مؤشر الخريطة: {hud.selectedPin.name} (
-                    {AR(Math.hypot(hud.selectedPin.x - hud.playerX, hud.selectedPin.z - hud.playerZ))} م)
-                  </span>
-                </div>
-              )}
             </div>
+
+            {hud.selectedPin && (
+              <div className="mt-1.5 flex items-center justify-center">
+                <div className="pointer-events-auto inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#0c161e]/92 border border-[#ffc928]/70 shadow-[0_4px_16px_rgba(0,0,0,0.5)] backdrop-blur-sm">
+                  <div
+                    className="w-6 h-6 rounded-full bg-gradient-to-br from-[#ffc928] to-[#ef4444] text-[#1a0d00] flex items-center justify-center shrink-0 shadow-[0_0_8px_rgba(255,201,40,0.55)]"
+                    title="اتجاه الوجهة"
+                  >
+                    <ArrowUp
+                      className="w-3.5 h-3.5 stroke-[3] transition-transform duration-75"
+                      style={{ transform: `rotate(${Math.round(hud.waypointDirDeg)}deg)` }}
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[10px] sm:text-xs font-extrabold leading-none">
+                    <span className="text-amber-100 max-w-[130px] sm:max-w-[200px] truncate">
+                      {hud.selectedPin.name}
+                    </span>
+                    <span className="text-[#ffc928] tabular-nums shrink-0">
+                      {AR(hud.waypointDist)} م
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="إلغاء الوجهة"
+                    title="إلغاء تحديد الوجهة"
+                    onClick={() => engineRef.current?.clearPin()}
+                    className="w-5 h-5 rounded-full bg-white/10 hover:bg-red-500/40 text-white/80 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
+
+          {/* Welcome Voice Banner (Appears when starting the game) */}
+          {hud.welcomeBannerVisible && (
+            <div
+              className={`absolute left-1/2 -translate-x-1/2 z-30 pointer-events-none w-[min(92vw,420px)] ${
+                hud.selectedPin ? 'top-[132px] sm:top-[142px]' : 'top-[106px] sm:top-[116px]'
+              }`}
+            >
+              <div className="bg-gradient-to-r from-[#0a1522]/95 via-[#13263a]/95 to-[#0a1522]/95 border-2 border-[#ffc928] rounded-2xl px-4 py-2.5 text-center shadow-[0_0_24px_rgba(255,201,40,0.45)]">
+                <div className="text-base sm:text-lg font-black text-[#ffc928] drop-shadow">
+                  🚖 أهلاً بيك في تاكسي السماعنة
+                </div>
+                <div className="text-[11px] sm:text-xs font-bold text-amber-100/90 mt-0.5">
+                  قرية السماعنة — مركز فاقوس — محافظة الشرقية
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Toast Notification */}
           <div
             id="toast"
-            className={`absolute top-[36%] left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#0a1218]/90 border border-white/20 px-5 py-3 rounded-2xl text-lg sm:text-2xl font-extrabold text-center max-w-[88vw] leading-relaxed transition-opacity duration-200 ${
+            className={`absolute top-[36%] left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[#0a1218]/90 border border-white/20 px-4 py-2 rounded-2xl text-base sm:text-xl font-extrabold text-center max-w-[88vw] transition-opacity duration-200 z-30 ${
               hud.toastVisible ? 'opacity-100' : 'opacity-0'
             }`}
           >
             {hud.toastText}
           </div>
 
-          {/* Left Touch Steering Controls — Always shown on touch devices or when toggled on! */}
+          {/* Left Touch Steering Controls (Wheel or Buttons) */}
           {showTouchControls && (
             <div
               id="tcL"
               dir="ltr"
-              className="absolute left-3 sm:left-5 flex gap-2 sm:gap-4"
-              style={{ bottom: 'max(16px, env(safe-area-inset-bottom))' }}
+              className="absolute left-3 pointer-events-auto z-20"
+              style={{ bottom: 'max(12px, env(safe-area-inset-bottom))' }}
             >
-              <button
-                type="button"
-                aria-label="يسار"
-                className={`tb ${activeKeys.left ? 'on' : ''}`}
-                {...bindTouchKey('left')}
-              >
-                ◀
-              </button>
-              <button
-                type="button"
-                aria-label="يمين"
-                className={`tb ${activeKeys.right ? 'on' : ''}`}
-                {...bindTouchKey('right')}
-              >
-                ▶
-              </button>
+              {controlMode === 'wheel' ? (
+                <SteeringWheel
+                  onSteer={(r) => engineRef.current?.setSteeringWheelAngle(r)}
+                  onHornStart={() => engineRef.current?.hornOn()}
+                  onHornEnd={() => engineRef.current?.hornOff()}
+                />
+              ) : (
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    aria-label="يسار"
+                    className={`tb !w-12 !h-12 ${activeKeys.left ? 'on' : ''}`}
+                    {...bindTouchKey('left')}
+                  >
+                    ◀
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="يمين"
+                    className={`tb !w-12 !h-12 ${activeKeys.right ? 'on' : ''}`}
+                    {...bindTouchKey('right')}
+                  >
+                    ▶
+                  </button>
+                </div>
+              )}
             </div>
           )}
+
+          {/* Smartphone Widget (Screenshots 1 & 2) */}
+          <SmartphoneWidget
+            isOpen={phoneOpen}
+            onToggle={() => setPhoneOpen((prev) => !prev)}
+            radio={radio}
+            missionTitle={hud.missionTitle}
+            missionSub={hud.missionSub}
+            money={hud.money}
+          />
 
           {/* Right Action & Touch Pedal Controls */}
           <div
             id="tcR"
             dir="ltr"
-            className="absolute right-3 sm:right-5 flex flex-col gap-2.5 sm:gap-3 items-end"
-            style={{ bottom: 'max(16px, env(safe-area-inset-bottom))' }}
+            className="absolute right-3 flex flex-col gap-2 items-end z-20"
+            style={{ bottom: 'max(12px, env(safe-area-inset-bottom))' }}
           >
             {hud.onFoot && (
               <div
                 dir="rtl"
-                className="px-2.5 py-1 rounded-lg bg-emerald-950/90 border border-emerald-400/50 text-emerald-100 text-[11px] sm:text-xs font-extrabold pointer-events-none"
+                className="px-2 py-0.5 rounded-lg bg-emerald-950/90 border border-emerald-400/50 text-emerald-100 text-[10px] font-extrabold pointer-events-none"
               >
-                🚶 ماشي على رجلك · ادخل البيوت والمساجد
+                🚶 ماشي على رجلك
               </div>
             )}
 
-            {/* Mosque Prayer Action Button — appears when entering / standing inside a mosque */}
-            {hud.onFoot && (hud.canPray || hud.isPraying) && (
-              <button
-                id="bPray"
-                type="button"
-                dir="rtl"
-                onClick={() => engineRef.current?.togglePray()}
-                className={`pointer-events-auto px-3.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold cursor-pointer shadow-lg transition-colors ${
-                  hud.isPraying
-                    ? 'bg-amber-400 text-[#221500] border-amber-200 hover:bg-amber-300'
-                    : 'bg-emerald-500 text-[#032015] border-emerald-200 hover:bg-emerald-400'
-                }`}
-              >
-                {hud.isPraying
-                  ? '🧍 قيام / إنهاء الصلاة (G)'
-                  : `🕌 صلِّ في ${hud.mosqueName || 'المسجد'} (G)`}
-              </button>
+            {/* Smartphone Widget Toggle Button (Phone icon with [Z] badge on right side) */}
+            <button
+              type="button"
+              aria-label="فتح الموبايل [Z]"
+              onClick={() => setPhoneOpen((prev) => !prev)}
+              className="relative pointer-events-auto w-12 h-12 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-500 border-2 border-white shadow-lg flex items-center justify-center text-white text-xl active:scale-95 transition-transform"
+            >
+              📱
+              <span className="absolute -bottom-1 -right-1 bg-[#ffc928] text-black text-[9px] font-black px-1 rounded-full border border-black shadow">
+                [Z]
+              </span>
+            </button>
+
+            {/* Action Top Row: Driving controls vs Walking interaction buttons */}
+            {showTouchControls && (
+              <div id="tcTopRow" className="flex flex-col gap-1.5 items-end pointer-events-auto">
+                {hud.onFoot ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => engineRef.current?.playerGreet()}
+                      className="tb wide !h-10 !px-3 text-xs font-black bg-sky-600 hover:bg-sky-500 text-white shadow-lg"
+                    >
+                      👋 إلقاء التحية (E)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => engineRef.current?.playerInteract()}
+                      className="tb wide !h-10 !px-3 text-xs font-black bg-amber-500 hover:bg-amber-400 text-black shadow-lg"
+                    >
+                      💵 تفاعل / أجرة (F)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => engineRef.current?.toggleFootMode()}
+                      className="tb wide !h-10 !px-3 text-xs font-black bg-emerald-500 hover:bg-emerald-400 text-black shadow-lg"
+                    >
+                      🚕 ركوب السيارة
+                    </button>
+                  </>
+                ) : (
+                  <div className="flex gap-2 items-center justify-end">
+                    <button
+                      type="button"
+                      dir="rtl"
+                      aria-label="النزول والمشي"
+                      onClick={() => engineRef.current?.toggleFootMode()}
+                      className="tb wide !h-10 !px-3 text-xs font-black !bg-[#121822]/90 !text-white"
+                    >
+                      🚶 نزول
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="تيربو"
+                      disabled={hud.turboState === 'cooldown'}
+                      className={`tb wide !h-10 text-xs font-black relative overflow-hidden ${
+                        hud.turboState === 'active'
+                          ? '!bg-amber-400 !text-black shadow-[0_0_12px_amber]'
+                          : hud.turboState === 'cooldown'
+                            ? '!bg-zinc-700 !text-white/50 cursor-not-allowed'
+                            : '!bg-cyan-600 !text-white'
+                      }`}
+                      {...(hud.turboState !== 'cooldown' ? bindTouchKey('boost') : {})}
+                    >
+                      {hud.turboState === 'active' && (
+                        <div
+                          className="absolute inset-0 bg-amber-300/30 transition-all pointer-events-none"
+                          style={{ width: `${(hud.turboTimeLeft / 5) * 100}%` }}
+                        />
+                      )}
+                      {hud.turboState === 'cooldown' && (
+                        <div
+                          className="absolute inset-0 bg-white/10 transition-all pointer-events-none"
+                          style={{ width: `${(hud.turboCooldownLeft / 5) * 100}%` }}
+                        />
+                      )}
+                      <span className="relative z-10">
+                        {hud.turboState === 'ready' && '⚡ تيربو'}
+                        {hud.turboState === 'active' && `⚡ نشط (${Math.ceil(hud.turboTimeLeft)}ث)`}
+                        {hud.turboState === 'cooldown' && `⏳ شحن (${Math.ceil(hud.turboCooldownLeft)}ث)`}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
 
-            {/* Utility action row (Exit/Enter Vehicle, Horn, Camera, Mute SFX) always available */}
-            <div className="flex gap-2 sm:gap-2.5 items-center flex-wrap justify-end">
-              <button
-                id="bFoot"
-                type="button"
-                dir="rtl"
-                aria-label={hud.onFoot ? 'ركوب العربية' : 'النزول والمشي'}
-                onClick={() => engineRef.current?.toggleFootMode()}
-                className={`tb wide tb-foot !px-3 font-extrabold ${
-                  hud.onFoot ? '!bg-emerald-500 !text-[#031d13] !border-emerald-200' : ''
-                }`}
-              >
-                {hud.onFoot ? '🚕 ركوب' : '🚶 نزول'}
-              </button>
-              {!hud.onFoot && (
+            {/* Emergency Fuel Can Button */}
+            {hud.emergencyFuelAvailable && (
+              <div className="absolute -top-16 left-1/2 -translate-x-1/2 z-35 pointer-events-auto animate-bounce whitespace-nowrap">
                 <button
-                  id="bHorn"
                   type="button"
-                  aria-label="بوري"
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    try {
-                      e.currentTarget.setPointerCapture(e.pointerId);
-                    } catch {
-                      // ignore
-                    }
-                    setActiveKeys((p) => ({ ...p, horn: true }));
-                    engineRef.current?.hornOn();
-                  }}
-                  onPointerUp={() => {
-                    setActiveKeys((p) => ({ ...p, horn: false }));
-                    engineRef.current?.hornOff();
-                  }}
-                  onPointerCancel={() => {
-                    setActiveKeys((p) => ({ ...p, horn: false }));
-                    engineRef.current?.hornOff();
-                  }}
-                  onLostPointerCapture={() => {
-                    setActiveKeys((p) => ({ ...p, horn: false }));
-                    engineRef.current?.hornOff();
-                  }}
-                  className={`tb sm ${activeKeys.horn ? 'on' : ''}`}
+                  onClick={() => engineRef.current?.emergencyRefuel()}
+                  className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 text-black font-black text-xs sm:text-sm border-2 border-white shadow-[0_0_20px_rgba(255,165,0,0.8)] flex items-center gap-1.5 cursor-pointer"
                 >
-                  📯
+                  <span>⛽ جركن طوارئ (10 ج.م)</span>
                 </button>
-              )}
-              <button
-                id="bCam"
-                type="button"
-                aria-label="تغيير الكاميرا"
-                onClick={() => engineRef.current?.cycleCam()}
-                className="tb sm"
-              >
-                🎥
-              </button>
-              <button
-                id="bMute"
-                type="button"
-                aria-label="كتم أو تشغيل صوت اللعبة"
-                onClick={() => engineRef.current?.toggleMute()}
-                className="tb sm"
-              >
-                {hud.muted ? <VolumeX className="w-5 h-5" /> : <Volume2 className="w-5 h-5" />}
-              </button>
-            </div>
+              </div>
+            )}
 
-            {/* Driving / Walking Touch Pedals — Always shown on touchscreens regardless of screen size! */}
+            {/* Driving / Walking Touch Pedals */}
             {showTouchControls && (
-              <div id="tcPedals" className="flex flex-wrap sm:flex-nowrap gap-2.5 items-center justify-end">
-                {!hud.onFoot && (
-                  <button
-                    type="button"
-                    aria-label="تيربو وتسريع السيارة"
-                    className={`tb wide font-extrabold ${
-                      activeKeys.boost || hud.boosting
-                        ? '!bg-amber-400 !text-[#2b1400] !border-amber-100'
-                        : '!border-amber-400/60 !text-amber-300'
-                    }`}
-                    {...bindTouchKey('boost')}
-                  >
-                    ⚡ تيربو
-                  </button>
-                )}
+              <div id="tcPedals" className="flex gap-2 items-center justify-end pointer-events-auto">
                 <button
                   type="button"
-                  className={`tb wide ${activeKeys.brake ? 'on' : ''}`}
+                  className={`tb !w-12 !h-12 ${activeKeys.brake ? 'on' : ''}`}
                   {...bindTouchKey('brake')}
                 >
-                  {hud.onFoot ? 'جري' : 'فرامل'}
+                  {hud.onFoot ? 'جري' : '🛑'}
                 </button>
                 <button
                   type="button"
                   aria-label="رجوع للخلف"
-                  className={`tb ${activeKeys.down ? 'on' : ''}`}
+                  className={`tb !w-12 !h-12 ${activeKeys.down ? 'on' : ''}`}
                   {...bindTouchKey('down')}
                 >
                   ▼
                 </button>
                 <button
                   type="button"
-                  aria-label={hud.onFoot ? 'مشي للأمام' : 'بنزين وتسارع'}
-                  className={`tb ${activeKeys.up ? 'on' : ''}`}
+                  aria-label="بنزين وتسارع"
+                  className={`tb !w-12 !h-12 ${activeKeys.up ? 'on' : ''}`}
                   {...bindTouchKey('up')}
                 >
                   ▲
@@ -945,111 +1229,417 @@ export default function App() {
         </div>
       )}
 
-      {/* Pause Overlay */}
+      {/* Pause Overlay (Alexandria / Samaana style matching Screenshot 4) */}
       {hud.screen === 'pause' && (
         <div
           id="pauseOv"
-          className="fixed inset-0 z-30 flex items-center justify-center bg-[#060c14]/80 p-4"
+          className="fixed inset-0 z-40 flex items-center justify-center bg-black/85 p-3 sm:p-6"
         >
-          <div className="bg-[#0e1a24] border-2 border-white/25 rounded-2xl p-6 text-center w-full max-w-[360px]">
-            <div className="text-2xl font-extrabold text-[#ffc928] mb-4">⏸ اللعبة متوقفة</div>
-            <button
-              id="pResume"
-              type="button"
-              onClick={() => engineRef.current?.resumeGame()}
-              className="block w-full my-2 py-3 rounded-xl font-extrabold text-lg text-[#2a1a00] cursor-pointer"
-              style={{ background: 'linear-gradient(#ffd54a, #ff9f1c)' }}
-            >
-              ▶ استكمال القيادة
-            </button>
-            <button
-              id="pChange"
-              type="button"
-              onClick={() => engineRef.current?.openMenu()}
-              className="block w-full my-2 py-3 rounded-xl font-extrabold text-lg text-[#2a1a00] cursor-pointer"
-              style={{ background: 'linear-gradient(#ffd54a, #ff9f1c)' }}
-            >
-              🚕 تغيير المركبة
-            </button>
-
-            {/* Radio Station & Volume Control */}
-            <div className="mt-4 pt-3 border-t border-white/15 text-right">
-              <div className="flex items-center justify-between text-sm font-bold mb-1.5">
-                <span className="flex items-center gap-1.5 text-[#ffe5a3]">
-                  <Music className="w-4 h-4 text-[#ffc928]" />
-                  الراديو والقرآن ({AR(Math.round(radio.volume * 100))}٪)
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      gameAudio.start();
-                      egyptianRadio.togglePlay();
-                    }}
-                    className="px-2 py-0.5 rounded bg-white/10 text-xs font-bold cursor-pointer"
-                  >
-                    {radio.playing ? 'إيقاف' : 'تشغيل'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      gameAudio.start();
-                      egyptianRadio.nextTrack(true);
-                    }}
-                    className="px-2 py-0.5 rounded bg-white/10 text-xs font-bold cursor-pointer"
-                  >
-                    التالية ⏭
-                  </button>
+          <div className="flex flex-col md:flex-row gap-4 w-full max-w-4xl max-h-[92vh] overflow-y-auto">
+            {/* Left Navigation Buttons Column (Screenshot 4) */}
+            <div className="flex flex-col gap-2 w-full md:w-64 shrink-0">
+              <div className="text-center md:text-right mb-2">
+                <div className="flex items-center justify-center md:justify-start gap-1.5">
+                  <span className="text-xl font-black text-[#ffc928]">🚖 تاكسي السماعنة</span>
+                  <span className="text-[10px] bg-amber-500 text-black font-extrabold px-1.5 py-0.5 rounded">BETA</span>
                 </div>
+                <div className="text-xs text-white/60 font-mono tracking-wider">SAMAANATAXI.COM</div>
               </div>
-              <div className="text-xs text-sky-300 mb-2">
-                📻 {radio.track.title} · {radio.track.artist}
-              </div>
-              <div className="grid grid-cols-2 gap-1.5 max-h-[116px] overflow-y-auto mb-2 pr-0.5">
-                {CLASSIC_EGYPTIAN_TRACKS.map((tr, idx) => (
-                  <button
-                    key={tr.id}
-                    type="button"
-                    onClick={() => {
-                      gameAudio.start();
-                      egyptianRadio.setStation(idx);
-                    }}
-                    className={`text-right px-2 py-1 rounded text-[11px] font-bold truncate cursor-pointer border ${
-                      radio.trackIndex === idx
-                        ? 'bg-[#ffc928] text-[#221600] border-[#ffe58f]'
-                        : 'bg-white/5 text-white/85 border-white/15 hover:bg-white/15'
-                    }`}
-                  >
-                    {tr.category === 'quran' ? '🕌 ' : '🎵 '}
-                    {tr.title}
-                  </button>
-                ))}
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={Math.round(radio.volume * 100)}
-                onChange={(e) => {
-                  gameAudio.start();
-                  egyptianRadio.setVolume(Number(e.target.value) / 100);
-                }}
-                className="radio-slider w-full"
-              />
+
+              {/* 1. Resume */}
+              <button
+                type="button"
+                onClick={() => engineRef.current?.resumeGame()}
+                className="flex items-center justify-between px-4 py-3 rounded-2xl border-2 border-[#ffc928] bg-black/60 hover:bg-[#ffc928]/15 text-white font-black text-base transition-all cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono bg-white/20 px-1.5 py-0.5 rounded text-white/90">Esc</span>
+                  <span>كمل</span>
+                </div>
+                <span className="text-[#ffc928]">▶</span>
+              </button>
+
+              {/* 2. Map */}
+              <button
+                type="button"
+                onClick={() => engineRef.current?.toggleMap()}
+                className="flex items-center justify-between px-4 py-3 rounded-2xl border-2 border-white/20 bg-black/60 hover:border-[#ffc928] text-white font-black text-base transition-all cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono bg-white/20 px-1.5 py-0.5 rounded text-white/90">G</span>
+                  <span>الخريطة</span>
+                </div>
+                <span>🗺️</span>
+              </button>
+
+              {/* 3. Sound */}
+              <button
+                type="button"
+                onClick={() => setPauseTab('sound')}
+                className={`flex items-center justify-between px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
+                  pauseTab === 'sound'
+                    ? 'border-[#ffc928] bg-[#ffc928]/15 text-[#ffc928]'
+                    : 'border-white/20 bg-black/60 text-white hover:border-[#ffc928]'
+                }`}
+              >
+                <span className="font-black text-base">الصوت</span>
+                <span>🔊</span>
+              </button>
+
+              {/* 4. Controls */}
+              <button
+                type="button"
+                onClick={() => setPauseTab('controls')}
+                className={`flex items-center justify-between px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
+                  pauseTab === 'controls'
+                    ? 'border-[#ffc928] bg-[#ffc928]/15 text-[#ffc928]'
+                    : 'border-white/20 bg-black/60 text-white hover:border-[#ffc928]'
+                }`}
+              >
+                <span className="font-black text-base">التحكم</span>
+                <span>🎮</span>
+              </button>
+
+              {/* 5. Leaderboard */}
+              <button
+                type="button"
+                onClick={() => setPauseTab('leaderboard')}
+                className={`flex items-center justify-between px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
+                  pauseTab === 'leaderboard'
+                    ? 'border-[#ffc928] bg-[#ffc928]/15 text-[#ffc928]'
+                    : 'border-white/20 bg-black/60 text-white hover:border-[#ffc928]'
+                }`}
+              >
+                <span className="font-black text-base">الترتيب</span>
+                <span>🏆</span>
+              </button>
+
+              {/* 6. Graphics */}
+              <button
+                type="button"
+                onClick={() => setPauseTab('graphics')}
+                className={`flex items-center justify-between px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
+                  pauseTab === 'graphics'
+                    ? 'border-[#ffc928] bg-[#ffc928]/15 text-[#ffc928]'
+                    : 'border-white/20 bg-black/60 text-white hover:border-[#ffc928]'
+                }`}
+              >
+                <span className="font-black text-base">الجرافيك</span>
+                <span>⚙️</span>
+              </button>
+
+              {/* 7. About Game */}
+              <button
+                type="button"
+                onClick={() => setPauseTab('about')}
+                className={`flex items-center justify-between px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
+                  pauseTab === 'about'
+                    ? 'border-[#ffc928] bg-[#ffc928]/15 text-[#ffc928]'
+                    : 'border-white/20 bg-black/60 text-white hover:border-[#ffc928]'
+                }`}
+              >
+                <span className="font-black text-base">حول اللعبة</span>
+                <span>ℹ️</span>
+              </button>
+
+              {/* 8. Main Menu */}
+              <button
+                type="button"
+                onClick={() => engineRef.current?.openMenu()}
+                className="flex items-center justify-between px-4 py-3 rounded-2xl border-2 border-white/20 bg-black/60 hover:border-red-400 text-white font-black text-base transition-all cursor-pointer mt-1"
+              >
+                <span>القائمة الرئيسية</span>
+                <span>🏠</span>
+              </button>
             </div>
 
-            {/* Game SFX Volume */}
-            <div className="mt-4 text-right">
-              <div className="text-sm font-bold mb-1.5">🔊 صوت المحرك والمؤثرات ({AR(hud.sfxVol)}٪)</div>
-              <input
-                id="pVol"
-                type="range"
-                min={0}
-                max={100}
-                value={hud.sfxVol}
-                onChange={(e) => engineRef.current?.setSfxVolume(Number(e.target.value) / 100)}
-                className="radio-slider w-full"
-              />
+            {/* Right Content Panel (Screenshot 4) */}
+            <div className="flex-1 bg-[#12161f]/95 border-2 border-white/20 rounded-3xl p-5 sm:p-6 text-right overflow-y-auto">
+              {pauseTab === 'controls' && (
+                <div>
+                  <h3 className="text-2xl font-black text-[#ffc928] mb-4">التحكم</h3>
+                  
+                  {/* Controls Table matching Screenshot 4 */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm font-bold bg-black/40 p-4 rounded-2xl border border-white/15">
+                    {/* Column 1 */}
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                        <span className="text-white/85">فرامل / رجوع</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">↓ S</span>
+                      </div>
+                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                        <span className="text-white/85">فرامل يد / درفت</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">Space</span>
+                      </div>
+                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                        <span className="text-white/85">انزل / اركب</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">F</span>
+                      </div>
+                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                        <span className="text-white/85">شغلانات</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">J</span>
+                      </div>
+                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                        <span className="text-white/85">الموبايل</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">P</span>
+                      </div>
+                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                        <span className="text-white/85">الكلاكس</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">H</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/85">الصوت</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">M</span>
+                      </div>
+                    </div>
+
+                    {/* Column 2 */}
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                        <span className="text-white/85">بنزين</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">↑ W</span>
+                      </div>
+                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                        <span className="text-white/85">الدريكسيون</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">A D</span>
+                      </div>
+                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                        <span className="text-white/85">تيربو</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">Shift</span>
+                      </div>
+                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                        <span className="text-white/85">اتكلم / خد</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">E</span>
+                      </div>
+                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                        <span className="text-white/85">الخريطة</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">G</span>
+                      </div>
+                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                        <span className="text-white/85">الكاميرا</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">C</span>
+                      </div>
+                      <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                        <span className="text-white/85">الراديو · المحطة التالية</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">R - N</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-white/85">قفل الماوس 360</span>
+                        <span className="bg-white/15 px-2 py-0.5 rounded text-amber-300 font-mono">2</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Steering Wheel / Buttons Toggle option requested by user */}
+                  <div className="mt-5 p-4 rounded-2xl bg-black/35 border border-white/15">
+                    <div className="text-base font-extrabold text-[#ffc928] mb-2">
+                      نوع التحكم على الموبايل والتابلت (جدون / أزرار):
+                    </div>
+                    <div className="flex gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setControlMode('wheel');
+                          localStorage.setItem('samaana_control_mode', 'wheel');
+                        }}
+                        className={`flex-1 py-3 px-4 rounded-xl font-extrabold text-sm border-2 cursor-pointer transition-all ${
+                          controlMode === 'wheel'
+                            ? 'bg-[#ffc928] text-black border-[#ffe58f] shadow-lg'
+                            : 'bg-white/10 text-white border-white/20 hover:bg-white/15'
+                        }`}
+                      >
+                        🎡 جدون تفاعلي (Steering Wheel)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setControlMode('buttons');
+                          localStorage.setItem('samaana_control_mode', 'buttons');
+                        }}
+                        className={`flex-1 py-3 px-4 rounded-xl font-extrabold text-sm border-2 cursor-pointer transition-all ${
+                          controlMode === 'buttons'
+                            ? 'bg-[#ffc928] text-black border-[#ffe58f] shadow-lg'
+                            : 'bg-white/10 text-white border-white/20 hover:bg-white/15'
+                        }`}
+                      >
+                        🎛️ أزرار لمس (Buttons)
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {pauseTab === 'leaderboard' && (
+                <div>
+                  <h3 className="text-2xl font-black text-[#ffc928] mb-4">🏆 ترتيب سائقي السماعنة أونلاين</h3>
+                  <div className="bg-black/40 rounded-2xl p-4 border border-white/15">
+                    <div className="grid grid-cols-3 font-extrabold text-amber-300 text-sm border-b border-white/20 pb-2 mb-2">
+                      <span>المركز</span>
+                      <span>السائق</span>
+                      <span className="text-left">إجمالي الأرباح</span>
+                    </div>
+                    <div className="space-y-2">
+                      {[
+                        { rank: '★', name: `${playerName || 'كابتن السماعنة'} (أنت)`, money: hud.money, icon: '🚖' },
+                        { rank: '١', name: 'عمر المقاول الباشا', money: 6618, icon: '🥇' },
+                        { rank: '٢', name: 'عبدالله البهي كليخة', money: 3790, icon: '🥈' },
+                        { rank: '٣', name: 'دونجل البهلاوي السعداوي', money: 1895, icon: '🥉' },
+                        { rank: '٤', name: 'الأسطى فايز الصعيدي', money: 1521, icon: '🎖️' },
+                        { rank: '٥', name: 'محمود عبد السلام السماعنة', money: 1190, icon: '🎖️' },
+                        { rank: '٦', name: 'محمد السيد', money: 950, icon: '🚖' },
+                        { rank: '٧', name: 'محمد أيمن كليخة', money: 950, icon: '🚖' },
+                        { rank: '٨', name: 'محمد جونيور', money: 950, icon: '🚖' },
+                      ].map((item, idx) => (
+                        <div key={idx} className="grid grid-cols-3 items-center text-sm font-bold py-1.5 border-b border-white/10 last:border-none">
+                          <span className="flex items-center gap-1.5">
+                            <span>{item.icon}</span>
+                            <span>{item.rank}</span>
+                          </span>
+                          <span className="text-white">{item.name}</span>
+                          <span className="text-left text-[#2ee66b] font-black">{AR(item.money)} ج.م</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {pauseTab === 'sound' && (
+                <div>
+                  <h3 className="text-2xl font-black text-[#ffc928] mb-4">إعدادات الصوت</h3>
+                  <div className="space-y-4 bg-black/40 p-4 rounded-2xl border border-white/15">
+                    <div>
+                      <div className="flex justify-between text-sm font-bold mb-1 text-white">
+                        <span>صوت المؤثرات والمحرك والفرامل</span>
+                        <span>{AR(hud.sfxVol)}٪</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={hud.sfxVol}
+                        onChange={(e) => engineRef.current?.setSfxVolume(Number(e.target.value) / 100)}
+                        className="radio-slider w-full"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-sm font-bold mb-1 text-white">
+                        <span>صوت الراديو والقرآن الكريم</span>
+                        <span>{AR(Math.round(radio.volume * 100))}٪</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={Math.round(radio.volume * 100)}
+                        onChange={(e) => {
+                          gameAudio.start();
+                          egyptianRadio.setVolume(Number(e.target.value) / 100);
+                        }}
+                        className="radio-slider w-full"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {pauseTab === 'graphics' && (
+                <div>
+                  <h3 className="text-2xl font-black text-[#ffc928] mb-4">الجرافيك والطقس</h3>
+                  <div className="bg-black/40 p-4 rounded-2xl border border-white/15 space-y-4">
+                    <div>
+                      <div className="text-sm font-bold text-white mb-2">وقت اليوم في القرية:</div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (hud.isNight) engineRef.current?.toggleTime();
+                          }}
+                          className={`py-3 rounded-xl font-black text-sm border-2 cursor-pointer ${
+                            !hud.isNight ? 'bg-amber-400 text-black border-amber-200' : 'bg-white/10 text-white border-white/20'
+                          }`}
+                        >
+                          ☀️ نهاري مشرق
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!hud.isNight) engineRef.current?.toggleTime();
+                          }}
+                          className={`py-3 rounded-xl font-black text-sm border-2 cursor-pointer ${
+                            hud.isNight ? 'bg-indigo-600 text-white border-indigo-300' : 'bg-white/10 text-white border-white/20'
+                          }`}
+                        >
+                          🌙 ليلي هادئ
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-white/15">
+                      <div className="text-sm font-bold text-white mb-2">حالة الطقس والأمطار:</div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <button
+                          type="button"
+                          onClick={() => engineRef.current?.setWeather(false)}
+                          className={`py-3 rounded-xl font-black text-sm border-2 cursor-pointer ${
+                            !hud.isRaining ? 'bg-emerald-400 text-black border-emerald-200' : 'bg-white/10 text-white border-white/20'
+                          }`}
+                        >
+                          🌤️ جو صافي
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => engineRef.current?.setWeather(true)}
+                          className={`py-3 rounded-xl font-black text-sm border-2 cursor-pointer ${
+                            hud.isRaining ? 'bg-sky-500 text-white border-sky-200 shadow-[0_0_12px_rgba(56,189,248,0.5)]' : 'bg-white/10 text-white border-white/20'
+                          }`}
+                        >
+                          🌧️ جو ممطر (مطر 3D)
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {pauseTab === 'about' && (
+                <div>
+                  <h3 className="text-2xl font-black text-[#ffc928] mb-4">حول اللعبة — تاكسي السماعنة 3D</h3>
+                  <div className="bg-black/45 p-4 rounded-2xl border border-[#ffc928]/30 space-y-4">
+                    <div className="relative rounded-2xl overflow-hidden border border-white/15 h-36 sm:h-44">
+                      <img
+                        src="/samaana-taxi-bg.jpg"
+                        alt="تاكسي السماعنة"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent flex items-end p-3">
+                        <div className="text-sm font-black text-[#ffc928]">
+                          قرية السماعنة — مركز فاقوس — محافظة الشرقية
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="text-sm font-extrabold text-amber-300 mb-2.5">فريق تصميم وتطوير اللعبة:</div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        {['محمد السيد', 'محمد أيمن كليخة', 'محمد جونيور'].map((dev) => (
+                          <div
+                            key={dev}
+                            className="p-3 rounded-xl bg-white/5 border border-[#ffc928]/40 text-center font-black text-white shadow"
+                          >
+                            <div className="text-lg mb-0.5">🚖</div>
+                            <div className="text-sm text-[#ffc928]">{dev}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-white/80 leading-relaxed m-0">
+                      محاكي قيادة مصري ثلاثي الأبعاد داخل شوارع ومعالم قرية السماعنة، يضم تاكسي السماعنة الأصفر والأسود والتاكسي السيدان الرياضي والبيجو والمرسيدس والتوك توك، مع إذاعة القرآن الكريم والأغاني الكلاسيكية.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1060,29 +1650,95 @@ export default function App() {
         <div
           id="menu"
           className="fixed inset-0 z-20 flex flex-col justify-between p-3 sm:p-5 overflow-auto touch-pan-y"
-          style={{
-            background:
-              'linear-gradient(to bottom, rgba(8,18,26,0.85), rgba(8,18,26,0.12) 38%, rgba(8,18,26,0.12) 52%, rgba(8,18,26,0.92))',
-          }}
         >
-          <div className="text-center">
+          {/* Night Egyptian Village Taxi Backdrop (keeps center window clear for 3D vehicle preview) */}
+          <img
+            src="/samaana-taxi-bg.jpg"
+            alt="خلفية تاكسي السماعنة الليلية"
+            referrerPolicy="no-referrer"
+            className="fixed inset-0 w-full h-full object-cover pointer-events-none opacity-75 z-0"
+            style={{
+              WebkitMaskImage:
+                'radial-gradient(ellipse 42% 32% at 50% 48%, rgba(0,0,0,0.18) 0%, rgba(0,0,0,0.88) 65%, rgba(0,0,0,1) 100%)',
+              maskImage:
+                'radial-gradient(ellipse 42% 32% at 50% 48%, rgba(0,0,0,0.18) 0%, rgba(0,0,0,0.88) 65%, rgba(0,0,0,1) 100%)',
+            }}
+          />
+          <div
+            className="fixed inset-0 pointer-events-none z-0"
+            style={{
+              background:
+                'linear-gradient(to bottom, rgba(8,18,26,0.82), rgba(8,18,26,0.12) 38%, rgba(8,18,26,0.12) 52%, rgba(8,18,26,0.92))',
+            }}
+          />
+
+          {/* Top Bar: PWA Install & Player Triple Name & Friends */}
+          <div className="relative z-30 flex flex-wrap items-center justify-between gap-2 w-full mb-1 sm:mb-0">
+            <div className="flex items-center gap-2">
+              <PWAInstallButton />
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  setTripleNameInput(playerName);
+                  setNameError('');
+                  setShowNameModal(true);
+                }}
+                title="اضغط لتعديل اسمك الثلاثي"
+                className="px-3.5 sm:px-4 py-2 rounded-xl bg-[#0f1d28]/95 border-2 border-[#ffc928] text-[#ffc928] font-black text-xs sm:text-sm shadow-lg flex items-center gap-2 cursor-pointer hover:bg-[#ffc928]/20 transition-all whitespace-nowrap"
+              >
+                <span className="text-base">🚖</span>
+                <span className="text-white/80 font-bold text-xs">الكابتن:</span>
+                <span className="text-amber-300 font-black">{playerName || 'سجّل اسمك الثلاثي'}</span>
+                <span className="text-[10px] text-white/70 bg-white/10 hover:bg-white/20 px-1.5 py-0.5 rounded border border-white/20">
+                  تعديل ✏️
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFriendsOpen(true)}
+                className="px-3.5 sm:px-4 py-2 rounded-xl bg-[#0f1d28]/95 border-2 border-[#ffc928] text-[#ffc928] font-black text-xs sm:text-sm shadow-lg flex items-center gap-2 cursor-pointer hover:bg-[#ffc928]/20 transition-all whitespace-nowrap"
+              >
+                👥 صحابك (FRIENDS)
+              </button>
+            </div>
+          </div>
+
+          <div className="text-center relative z-10">
             <h1
               className="m-0 font-extrabold text-[#ffc928]"
-              style={{ fontSize: 'clamp(28px, 5vw, 48px)', textShadow: '0 3px 12px rgba(0,0,0,0.6)' }}
+              style={{ fontSize: 'clamp(28px, 5vw, 48px)', textShadow: '0 3px 14px rgba(0,0,0,0.85)' }}
             >
               🚖 تاكسي السماعنة
             </h1>
-            <p className="mt-1 mb-0 opacity-95" style={{ fontSize: 'clamp(14px, 2.2vw, 19px)' }}>
+            <p className="mt-1 mb-0 opacity-95 drop-shadow" style={{ fontSize: 'clamp(14px, 2.2vw, 19px)' }}>
               قرية السماعنة — مركز فاقوس — محافظة الشرقية
             </p>
-            <p className="font-extrabold mt-1.5 mb-0" style={{ fontSize: 'clamp(18px, 3vw, 28px)' }}>
-              محمد السيد
+            <div className="flex items-center justify-center gap-2 sm:gap-3 mt-1.5 flex-wrap">
+              <span className="font-extrabold text-amber-300 drop-shadow" style={{ fontSize: 'clamp(16px, 2.6vw, 24px)' }}>
+                محمد السيد
+              </span>
+              <span className="text-white/60 font-bold text-base">×</span>
+              <span className="font-extrabold text-[#ffc928] drop-shadow" style={{ fontSize: 'clamp(16px, 2.6vw, 24px)' }}>
+                محمد أيمن كليخة
+              </span>
+              <span className="text-white/60 font-bold text-base">×</span>
+              <span className="font-extrabold text-amber-200 drop-shadow" style={{ fontSize: 'clamp(16px, 2.6vw, 24px)' }}>
+                محمد جونيور
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm text-white/85 font-semibold mt-0.5 mb-0 drop-shadow">
+              تصميم وتطوير: محمد السيد &amp; محمد أيمن كليخة &amp; محمد جونيور
             </p>
           </div>
 
-          <div className="flex flex-col items-center gap-3 mt-4">
+          <div className="relative z-10 flex flex-col items-center gap-3 mt-4">
             <div id="cards" className="flex gap-2 sm:gap-2.5 flex-wrap justify-center max-w-[1080px]">
-              {(Object.keys(VEH) as VehicleType[]).map((k) => {
+              {(Object.keys(VEH) as VehicleType[])
+                .filter((k) => k !== 'micro')
+                .map((k) => {
                 const V = VEH[k];
                 const sel = k === hud.curType;
                 return (
@@ -1198,11 +1854,19 @@ export default function App() {
                 زفة العريس بالمكنة
               </label>
               <input
-                aria-label="اسم اللاعب"
+                aria-label="الاسم الثلاثي للاعب"
+                placeholder="الاسم الثلاثي..."
                 value={playerName}
-                onChange={(e) => setPlayerName(e.target.value)}
-                maxLength={24}
-                className="w-[115px] font-bold text-sm border border-white/30 rounded-md px-2 py-1.5 bg-white/10 text-white"
+                onChange={(e) => {
+                  setPlayerName(e.target.value);
+                  try {
+                    localStorage.setItem('samaana_player_name', e.target.value);
+                  } catch {
+                    // ignore
+                  }
+                }}
+                maxLength={40}
+                className="w-[145px] sm:w-[170px] font-bold text-xs sm:text-sm border border-white/30 rounded-md px-2 py-1.5 bg-white/10 text-white focus:outline-none focus:border-[#ffc928]"
               />
               <input
                 aria-label="كود الغرفة"
@@ -1271,6 +1935,326 @@ export default function App() {
               وصّل الركاب للأسواق والمعالم: ادخل الحلقة <b className="text-[#2ee66b]">الخضراء</b> بسرعة هادئة ثم وصّل للحلقة{' '}
               <b className="text-[#ff6b6b]">الحمراء</b>.
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Friends System Modal */}
+      {friendsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4" dir="rtl">
+          <div className="w-full max-w-lg bg-[#0e1a24] border-2 border-[#ffc928] rounded-3xl p-5 sm:p-6 text-white shadow-2xl max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-white/20 pb-3 mb-3">
+              <h3 className="m-0 text-xl font-black text-[#ffc928] flex items-center gap-2">
+                👥 قائمة الأصدقاء (Samaana Friends)
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setFriendsOpen(false);
+                  setSearchResult(null);
+                  setSearchFeedback('');
+                }}
+                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Player's Official Identity Card */}
+            <div className="flex items-center justify-between p-3 rounded-2xl bg-gradient-to-r from-[#142332] to-[#0f1d28] border border-[#ffc928]/40 mb-3 shadow-md">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#ffc928]/20 border border-[#ffc928] flex items-center justify-center text-lg">
+                  🚖
+                </div>
+                <div>
+                  <div className="text-[11px] text-[#ffc928] font-bold">معرّفك الرسمي داخل اللعبة والأونلاين:</div>
+                  <div className="text-sm font-black text-white">{playerName || 'لم يتم تسجيل الاسم بعد'}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setTripleNameInput(playerName);
+                  setNameError('');
+                  setShowNameModal(true);
+                }}
+                className="text-xs text-[#ffc928] bg-[#ffc928]/10 hover:bg-[#ffc928]/20 border border-[#ffc928]/40 px-2.5 py-1.5 rounded-xl font-bold cursor-pointer transition-all whitespace-nowrap"
+              >
+                تعديل الاسم ✏️
+              </button>
+            </div>
+
+            {/* Friend Search Bar with Search and Add Buttons */}
+            <div className="flex gap-2 mb-3">
+              <input
+                type="text"
+                placeholder="اكتب الاسم الثلاثي لصديقك للبحث..."
+                value={friendSearch}
+                onChange={(e) => {
+                  setFriendSearch(e.target.value);
+                  if (searchResult) {
+                    setSearchResult(null);
+                    setSearchFeedback('');
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSearchFriend();
+                }}
+                className="flex-1 px-3 py-2.5 rounded-xl bg-black/50 border border-white/30 text-sm text-white focus:outline-none focus:border-[#ffc928]"
+              />
+              <button
+                type="button"
+                onClick={handleSearchFriend}
+                className="px-3.5 py-2 rounded-xl bg-[#ffc928] text-black font-black text-sm hover:bg-[#ffe58f] cursor-pointer whitespace-nowrap"
+              >
+                🔍 بحث
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!friendSearch.trim()) return;
+                  const newFriend: SamaanaFriend = {
+                    name: friendSearch.trim(),
+                    online: true,
+                    playing: false,
+                    room: '',
+                    location: 'قرية السماعنة',
+                  };
+                  handleAddFriend(newFriend);
+                  setFriendSearch('');
+                }}
+                className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-sm cursor-pointer whitespace-nowrap"
+              >
+                + ضيف
+              </button>
+            </div>
+
+            {/* Search Result Card (if search was executed) */}
+            {searchResult && (
+              <div className="p-3.5 rounded-2xl bg-gradient-to-br from-[#1a2e3f] to-[#0f1d28] border-2 border-[#ffc928] mb-3 shadow-xl">
+                <div className="text-xs font-bold text-amber-300 mb-2 flex items-center justify-between">
+                  <span>{searchFeedback}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchResult(null);
+                      setSearchFeedback('');
+                    }}
+                    className="text-white/60 hover:text-white text-xs cursor-pointer"
+                  >
+                    إغلاق النتيجة ✕
+                  </button>
+                </div>
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-3.5 h-3.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]" />
+                    <div>
+                      <div className="text-base font-black text-white">{searchResult.name}</div>
+                      <div className="text-xs text-white/75">
+                        {searchResult.online
+                          ? searchResult.playing
+                            ? `🎮 يلعب الآن في سيرفر ${searchResult.room} (${searchResult.location})`
+                            : '🟢 متصل أونلاين في القرية'
+                          : '🔴 غير متصل حالياً'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleAddFriend(searchResult)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer border ${
+                        friends.some((f) => f.name === searchResult.name)
+                          ? 'bg-white/10 text-emerald-300 border-emerald-400/50'
+                          : 'bg-emerald-500 hover:bg-emerald-400 text-black border-transparent'
+                      }`}
+                    >
+                      {friends.some((f) => f.name === searchResult.name) ? 'صديق مضاف ✅' : '+ إرسال طلب صداقة'}
+                    </button>
+                    {searchResult.room && (
+                      <button
+                        type="button"
+                        onClick={() => handleJoinFriend(searchResult)}
+                        className="px-3 py-1.5 rounded-xl bg-gradient-to-l from-sky-400 to-sky-500 hover:brightness-110 text-black text-xs font-black cursor-pointer shadow flex items-center gap-1"
+                      >
+                        انضمام 🚀
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Auto Accept Requests Switch */}
+            <div className="flex items-center justify-between bg-white/5 p-3 rounded-xl border border-white/10 mb-3">
+              <span className="text-xs font-bold text-white/90">استقبال طلبات الصداقة تلقائياً</span>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextVal = !acceptRequests;
+                  setAcceptRequests(nextVal);
+                  try {
+                    localStorage.setItem('samaana_accept_requests', nextVal ? '1' : '0');
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className={`w-12 h-6 rounded-full transition-colors p-1 flex items-center cursor-pointer ${
+                  acceptRequests ? 'bg-emerald-500 justify-end' : 'bg-zinc-600 justify-start'
+                }`}
+              >
+                <div className="w-4 h-4 rounded-full bg-white shadow-md" />
+              </button>
+            </div>
+
+            {/* Friends List with Real-time Filter */}
+            <div className="space-y-2 overflow-y-auto pr-1 flex-1">
+              <div className="text-[11px] font-bold text-white/60 mb-1">
+                قائمة الأصدقاء ({friends.length}):
+              </div>
+              {friends
+                .filter((f) => !friendSearch.trim() || f.name.toLowerCase().includes(friendSearch.toLowerCase().trim()))
+                .map((f, i) => (
+                  <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10 hover:border-white/20 transition-all">
+                    <div className="flex items-center gap-2.5">
+                      <span className={`w-3 h-3 rounded-full ${f.online ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' : 'bg-zinc-500'}`} />
+                      <div>
+                        <div className="text-sm font-black text-white">{f.name}</div>
+                        <div className="text-[11px] text-white/70">
+                          {f.online
+                            ? f.playing
+                              ? `🎮 يلعب الآن في سيرفر ${f.room} (${f.location})`
+                              : '🟢 متصل أونلاين'
+                            : '🔴 غير متصل'}
+                        </div>
+                      </div>
+                    </div>
+                    {f.online && f.playing && f.room && (
+                      <button
+                        type="button"
+                        onClick={() => handleJoinFriend(f)}
+                        className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-black text-xs font-black cursor-pointer shadow flex items-center gap-1"
+                      >
+                        انضمام 🚀
+                      </button>
+                    )}
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* First-Time & Edit Triple Name Registration Modal */}
+      {showNameModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4"
+          dir="rtl"
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-[#0b1723] border-2 border-[#ffc928] p-6 sm:p-7 text-white shadow-[0_20px_60px_rgba(0,0,0,0.85)] relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Close button only enabled if player already has a valid saved name */}
+            {playerName && playerName.trim().split(/\s+/).filter(Boolean).length >= 3 && (
+              <button
+                type="button"
+                onClick={() => setShowNameModal(false)}
+                className="absolute top-5 left-5 w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer text-white"
+                title="إغلاق"
+              >
+                ✕
+              </button>
+            )}
+
+            <div className="text-center mb-4">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#ffd54a] to-[#ca8a04] p-0.5 mx-auto mb-3 shadow-lg flex items-center justify-center">
+                <img
+                  src="/apple-touch-icon.png"
+                  alt="تاكسي السماعنة 3D"
+                  className="w-full h-full rounded-[14px] object-cover"
+                />
+              </div>
+              <h2 className="text-xl sm:text-2xl font-black text-[#ffc928] m-0 drop-shadow">
+                مرحباً بك في تاكسي السماعنة 3D 🚖
+              </h2>
+              <p className="text-xs sm:text-sm text-white/80 mt-1.5 mb-0 leading-relaxed">
+                سجّل اسمك الثلاثي الرسمي لتبدأ رحلتك بين أهالي فاقوس والشرقية وتلعب مع صحابك أونلاين.
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-white/90 mb-1.5">
+                  اكتب اسمك الثلاثي (الاسم واسم الأب واسم العائلة):
+                </label>
+                <input
+                  type="text"
+                  value={tripleNameInput}
+                  onChange={(e) => {
+                    setTripleNameInput(e.target.value);
+                    if (nameError) setNameError('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSaveTripleName();
+                  }}
+                  placeholder="مثال: محمد أيمن كليخة"
+                  maxLength={40}
+                  className={`w-full px-4 py-3 rounded-2xl bg-black/60 border-2 ${
+                    nameError ? 'border-rose-500' : 'border-[#ffc928]/60 focus:border-[#ffc928]'
+                  } text-base font-bold text-white focus:outline-none shadow-inner transition-colors`}
+                  autoFocus
+                />
+              </div>
+
+              {/* Word Count Feedback Indicator */}
+              {(() => {
+                const words = tripleNameInput.trim().split(/\s+/).filter(Boolean);
+                if (words.length >= 3) {
+                  return (
+                    <div className="text-xs font-bold text-emerald-400 flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 rounded-xl">
+                      <span>✅</span>
+                      <span>الاسم الثلاثي مكتمل ({words.length} كلمات): {tripleNameInput.trim()}</span>
+                    </div>
+                  );
+                }
+                if (words.length === 2) {
+                  return (
+                    <div className="text-xs font-bold text-amber-300 flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 px-3 py-2 rounded-xl">
+                      <span>⚠️</span>
+                      <span>الاسم ثنائي (كلمتان فقط) — يرجى إضافة اسم العائلة ليكتمل الاسم الثلاثي</span>
+                    </div>
+                  );
+                }
+                if (words.length === 1) {
+                  return (
+                    <div className="text-xs font-bold text-amber-300 flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 px-3 py-2 rounded-xl">
+                      <span>⚠️</span>
+                      <span>الاسم مفرد (كلمة واحدة) — يرجى كتابة الاسم الثلاثي كاملاً (مثال: محمد أيمن كليخة)</span>
+                    </div>
+                  );
+                }
+                return (
+                  <div className="text-[11px] text-white/60">
+                    * يشترط كتابة ٣ كلمات على الأقل لتسجيل هويتك الرسمية بين أصحابك وسائقي القرية.
+                  </div>
+                );
+              })()}
+
+              {nameError && (
+                <div className="text-xs font-extrabold text-rose-300 bg-rose-500/20 border border-rose-500/40 p-2.5 rounded-xl text-center">
+                  {nameError}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSaveTripleName}
+              className="mt-5 w-full py-3.5 rounded-2xl bg-gradient-to-l from-[#ffd447] via-[#ffc928] to-[#f59e0b] text-[#09141f] font-black text-base shadow-[0_6px_20px_rgba(255,201,40,0.4)] hover:brightness-105 active:scale-[0.99] cursor-pointer transition-all flex items-center justify-center gap-2"
+            >
+              <span>حفظ الاسم ودخول السماعنة 🚕</span>
+            </button>
           </div>
         </div>
       )}

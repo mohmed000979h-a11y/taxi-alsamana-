@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f1f2e"/>
+      <stop offset="50%" stop-color="#142c3d"/>
+      <stop offset="100%" stop-color="#09141f"/>
+    </linearGradient>
+    <linearGradient id="taxiYellow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffd54a"/>
+      <stop offset="100%" stop-color="#e59800"/>
+    </linearGradient>
+    <linearGradient id="taxiBlack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2a2d32"/>
+      <stop offset="100%" stop-color="#121316"/>
+    </linearGradient>
+    <linearGradient id="goldPlate" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffe58f"/>
+      <stop offset="100%" stop-color="#ffc928"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+
+  <!-- App Icon Background with Rounded Corners -->
+  <rect width="512" height="512" rx="108" fill="url(#bgGrad)"/>
+  <rect width="504" height="504" x="4" y="4" rx="104" fill="none" stroke="#ffc928" stroke-width="6" stroke-opacity="0.7"/>
+
+  <!-- Speed Lines / Road Asphalt Base -->
+  <path d="M 56 388 L 456 388" stroke="#334155" stroke-width="12" stroke-linecap="round"/>
+  <path d="M 120 408 L 392 408" stroke="#ffc928" stroke-dasharray="28 20" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Taxi Silhouette & Details -->
+  <g filter="url(#shadow)" transform="translate(0, -6)">
+    <!-- Main Yellow Taxi Body -->
+    <path d="M 96 324 L 112 252 C 118 228 142 208 174 204 L 204 174 C 218 160 238 152 260 152 L 320 152 C 342 152 362 162 376 178 L 406 214 C 426 220 440 236 444 256 L 454 324 C 456 336 446 346 434 346 L 116 346 C 104 346 94 336 96 324 Z" fill="url(#taxiYellow)"/>
+
+    <!-- Classic Egyptian Two-Tone Black Doors (التاكسي الأسود في أصفر المصري) -->
+    <path d="M 204 220 L 372 220 L 372 328 L 204 328 Z" fill="url(#taxiBlack)" rx="8"/>
+    <!-- Door Cut Line -->
+    <line x1="288" y1="220" x2="288" y2="328" stroke="#ffd54a" stroke-width="2.5" stroke-opacity="0.8"/>
+    <!-- Chrome Door Handles -->
+    <rect x="236" y="238" width="22" height="5" rx="2.5" fill="#e2e8f0"/>
+    <rect x="320" y="238" width="22" height="5" rx="2.5" fill="#e2e8f0"/>
+
+    <!-- Taxi Windows -->
+    <path d="M 216 170 L 278 170 L 278 212 L 188 212 Z" fill="#1e3a5f" opacity="0.9"/>
+    <path d="M 290 170 L 334 170 C 346 170 358 176 366 186 L 388 212 L 290 212 Z" fill="#1e3a5f" opacity="0.9"/>
+
+    <!-- Lighted Roof Taxi Sign "تاكسي" -->
+    <rect x="232" y="124" width="96" height="28" rx="6" fill="#fffbe8" stroke="#18181b" stroke-width="2.5"/>
+    <polygon points="228,152 236,124 232,152" fill="#18181b"/>
+    <polygon points="332,152 324,124 328,152" fill="#18181b"/>
+    <text x="280" y="144" font-family="Cairo, Arial, sans-serif" font-weight="900" font-size="16" fill="#18181b" text-anchor="middle" dominant-baseline="middle">تاكسي</text>
+
+    <!-- Headlight Beam & Grille -->
+    <rect x="428" y="264" width="22" height="24" rx="5" fill="#fff7b0" stroke="#ca8a04" stroke-width="2"/>
+    <rect x="88" y="268" width="16" height="22" rx="4" fill="#ef4444" stroke="#991b1b" stroke-width="2"/>
+    <!-- Black Bumper -->
+    <rect x="84" y="324" width="378" height="20" rx="6" fill="#111827"/>
+
+    <!-- Wheels (Tires & Chrome Hubcaps) -->
+    <g transform="translate(162, 340)">
+      <circle r="36" fill="#18181b"/>
+      <circle r="22" fill="#e2e8f0"/>
+      <circle r="9" fill="#ffd54a"/>
+    </g>
+    <g transform="translate(376, 340)">
+      <circle r="36" fill="#18181b"/>
+      <circle r="22" fill="#e2e8f0"/>
+      <circle r="9" fill="#ffd54a"/>
+    </g>
+  </g>
+
+  <!-- Big Bold Arabic Title: تاكسي السماعنة -->
+  <g transform="translate(256, 436)">
+    <rect x="-170" y="-32" width="340" height="58" rx="18" fill="#0b1723" stroke="#ffc928" stroke-width="3" opacity="0.95"/>
+    <text x="0" y="4" font-family="Cairo, Tahoma, Arial, sans-serif" font-weight="900" font-size="28" fill="#ffc928" text-anchor="middle" dominant-baseline="middle">
+      تاكسي السماعنة
+    </text>
+  </g>
+
+  <!-- Small Village Subtitle Badge -->
+  <text x="256" y="482" font-family="Cairo, Tahoma, Arial, sans-serif" font-weight="700" font-size="13" fill="#cbd5e1" text-anchor="middle">
+    قرية السماعنة — مركز فاقوس — الشرقية
+  </text>
+</svg>

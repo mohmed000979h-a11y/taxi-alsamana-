@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export type VehicleType = 'taxi' | 'mercedes' | 'gclass' | 'peugeot' | 'micro' | 'moto' | 'tuk';
+export type VehicleType = 'taxi' | 'sporttaxi' | 'mercedes' | 'gclass' | 'peugeot' | 'micro' | 'moto' | 'tuk';
 
 export interface VehicleSpec {
   name: string;
@@ -37,6 +37,23 @@ export const VEH: Record<VehicleType, VehicleSpec> = {
     cy: 1.25,
     eng: { base: 36, lfo: 0.12, cut: 700 },
     horn: [445, 560],
+  },
+  sporttaxi: {
+    name: 'تاكسي سيدان رياضي',
+    icon: '🚖',
+    desc: 'تاكسي رياضي حديث — أصفر وأسود فخم وجنوط سوداء',
+    max: 38,
+    acc: 16,
+    brake: 33,
+    steer: 0.6,
+    wb: 2.75,
+    r: 1.35,
+    fare: 1.8,
+    hand: 0.95,
+    cs: 1.05,
+    cy: 1.22,
+    eng: { base: 40, lfo: 0.15, cut: 850 },
+    horn: [460, 580],
   },
   mercedes: {
     name: 'مرسيدس بنز',
@@ -238,7 +255,7 @@ export function createVehicleBuilder(H: VehicleHelpers) {
     d.position.set(x, y, z);
     d.scale.setScalar(sc);
     const skin = H.mat(0xc68c5e);
-    const shirt = H.mat(H.rpick([0xffffff, 0x2b4f7a, 0x5a3d2b, 0x3c6e47]));
+    const shirt = H.mat(H.rpick([0x124734, 0xffffff, 0x2b4f7a, 0x5a3d2b, 0x3c6e47]));
     const hair = H.mat(0x1a1410);
     const pants = H.mat(0x2f3540);
     H.box(0.42, 0.5, 0.26, shirt, 0, 0.25, 0, d);
@@ -319,36 +336,61 @@ export function createVehicleBuilder(H: VehicleHelpers) {
     const dark = H.mat(0x18181a, { roughness: 0.72, metalness: 0.15 });
     const white = H.mat(0xf2f2f2, { roughness: 0.4 });
     const tail = new THREE.MeshBasicMaterial({ color: REAR_LIGHT });
+    // Main lower body shell (Egyptian yellow base)
     H.box(1.86, 0.5, 4.4, body, 0, 0.62, 0, g);
     H.box(1.88, 0.14, 4.42, dark, 0, 0.45, 0, g);
+    // Egyptian two-tone: authentic black doors on the sides (التاكسي المصري الكلاسيكي أصفر في أسود)
+    [-0.938, 0.938].forEach((sx) => {
+      // Black door panels
+      H.box(0.038, 0.52, 2.12, dark, sx, 0.66, -0.15, g, false);
+      // Door division line
+      H.box(0.042, 0.52, 0.04, body, sx, 0.66, -0.15, g, false);
+      // Chrome door handles
+      H.box(0.046, 0.045, 0.14, CHROME_MAT, sx * 1.01, 0.76, 0.22, g, false);
+      H.box(0.046, 0.045, 0.14, CHROME_MAT, sx * 1.01, 0.76, -0.52, g, false);
+      // Side mirrors
+      H.box(0.18, 0.12, 0.14, dark, sx * 1.08, 1.06, 0.82, g, false);
+    });
+    // Hood and trunk
     H.box(1.74, 0.1, 1.25, body, 0, 0.9, 1.5, g);
     H.box(1.74, 0.1, 0.9, body, 0, 0.9, -1.7, g);
+    // Glass cabin
     H.box(1.6, 0.62, 2.25, GLASS, 0, 1.2, -0.15, g, false);
+    // Roof (yellow)
     H.box(1.72, 0.08, 2.4, body, 0, 1.55, -0.15, g);
     [
       [-0.8, 0.97],
       [0.8, 0.97],
       [-0.8, -1.27],
       [0.8, -1.27],
-    ].forEach((p) => H.box(0.09, 0.66, 0.09, body, p[0], 1.2, p[1], g));
+    ].forEach((p) => H.box(0.09, 0.66, 0.09, dark, p[0], 1.2, p[1], g));
     addDriver(g, 0.42, 0.78, 0.35);
     const sw = new THREE.Mesh(steeringWheelGeo, dark);
     sw.position.set(0.42, 1.08, 0.85);
     sw.rotation.x = -0.5;
     g.add(sw);
-    H.box(0.62, 0.2, 0.28, white, 0, 1.72, -0.1, g);
+    // Lighted roof taxi sign "تاكسي"
+    H.box(0.68, 0.22, 0.3, white, 0, 1.72, -0.1, g);
     const sg = H.textMat(['تاكسي'], 128, 48, '#ffd54a', '#111111', '#111111');
-    planeAt(g, 0.58, 0.16, sg, 0, 1.72, 0.045);
-    planeAt(g, 0.58, 0.16, sg, 0, 1.72, -0.245, Math.PI);
-    // Subtle black/gold side taxi beltline trim
-    [-0.935, 0.935].forEach((sx) => H.box(0.025, 0.07, 4.1, dark, sx, 0.72, 0, g, false));
+    planeAt(g, 0.62, 0.18, sg, 0, 1.72, 0.055);
+    planeAt(g, 0.62, 0.18, sg, 0, 1.72, -0.255, Math.PI);
+    // Front grille (Egyptian classic horizontal chrome/black grille)
+    H.box(0.78, 0.24, 0.06, dark, 0, 0.68, 2.21, g);
+    for (let gi = -2; gi <= 2; gi++) {
+      H.box(0.72, 0.02, 0.062, CHROME_MAT, 0, 0.68 + gi * 0.045, 2.212, g, false);
+    }
+    // Headlights and Taillights
     const hl = HEADLIGHT_MAT;
     [-0.6, 0.6].forEach((x) => {
       H.box(0.3, 0.18, 0.06, hl, x, 0.72, 2.2, g, false);
       H.box(0.3, 0.16, 0.06, tail, x, 0.72, -2.2, g, false);
     });
+    // Front and Rear Bumpers (Egyptian black/chrome bumpers)
     H.box(1.9, 0.16, 0.18, dark, 0, 0.38, 2.25, g);
     H.box(1.9, 0.16, 0.18, dark, 0, 0.38, -2.25, g);
+    H.box(1.6, 0.04, 0.19, CHROME_MAT, 0, 0.42, 2.255, g, false);
+    // Rear exhaust pipe
+    H.box(0.08, 0.08, 0.36, CHROME_MAT, -0.55, 0.32, -2.28, g, false);
     const pm = plateMat();
     planeAt(g, 0.5, 0.125, pm, 0, 0.4, 2.351);
     planeAt(g, 0.5, 0.125, pm, 0, 0.4, -2.351, Math.PI);
@@ -357,6 +399,51 @@ export function createVehicleBuilder(H: VehicleHelpers) {
       [-0.92, 1.38, true],
       [0.92, -1.35, false],
       [-0.92, -1.35, false],
+    ]);
+    return { group: g, steer: w.steer, tires: w.tires, rad: w.rad, tail };
+  }
+
+  function buildSportTaxi(color: number): BuiltVehicle {
+    const g = new THREE.Group();
+    const body = paintMat(color);
+    const dark = H.mat(0x18181a, { roughness: 0.72, metalness: 0.18 });
+    const white = H.mat(0xf2f2f2, { roughness: 0.4 });
+    const tail = new THREE.MeshBasicMaterial({ color: REAR_LIGHT });
+    // Sporty aerodynamic sedan body
+    H.box(1.88, 0.48, 4.5, body, 0, 0.62, 0, g);
+    H.box(1.9, 0.14, 4.52, dark, 0, 0.45, 0, g);
+    H.box(1.78, 0.08, 2.5, dark, 0, 1.55, -0.15, g);
+    [-0.95, 0.95].forEach((sx) => {
+      H.box(0.04, 0.52, 2.2, dark, sx, 0.66, -0.15, g, false);
+      H.box(0.046, 0.045, 0.14, CHROME_MAT, sx * 1.01, 0.76, 0.22, g, false);
+      H.box(0.18, 0.12, 0.14, dark, sx * 1.08, 1.06, 0.82, g, false);
+    });
+    H.box(1.76, 0.1, 1.3, body, 0, 0.9, 1.55, g);
+    H.box(1.76, 0.1, 0.95, body, 0, 0.9, -1.75, g);
+    H.box(1.64, 0.6, 2.3, GLASS, 0, 1.2, -0.15, g, false);
+    addDriver(g, 0.42, 0.78, 0.35);
+    // Roof taxi sign
+    H.box(0.68, 0.22, 0.3, white, 0, 1.72, -0.1, g);
+    const sg = H.textMat(['تاكسي'], 128, 48, '#ffd54a', '#111111', '#111111');
+    planeAt(g, 0.62, 0.18, sg, 0, 1.72, 0.055);
+    planeAt(g, 0.62, 0.18, sg, 0, 1.72, -0.255, Math.PI);
+    const hl = HEADLIGHT_MAT;
+    [-0.64, 0.64].forEach((x) => {
+      H.box(0.34, 0.16, 0.06, hl, x, 0.72, 2.28, g, false);
+      H.box(0.42, 0.14, 0.06, tail, x, 0.72, -2.28, g, false);
+    });
+    // Quad exhaust tips (4 مخارج عادم رياضية)
+    [-0.35, -0.12, 0.12, 0.35].forEach((ex) => {
+      H.box(0.08, 0.08, 0.32, CHROME_MAT, ex, 0.32, -2.32, g, false);
+    });
+    const pm = plateMat();
+    planeAt(g, 0.5, 0.125, pm, 0, 0.4, 2.36);
+    planeAt(g, 0.5, 0.125, pm, 0, 0.4, -2.36, Math.PI);
+    const w = addWheels(g, 0.35, 0.25, [
+      [0.94, 1.4, true],
+      [-0.94, 1.4, true],
+      [0.94, -1.38, false],
+      [-0.94, -1.38, false],
     ]);
     return { group: g, steer: w.steer, tires: w.tires, rad: w.rad, tail };
   }
@@ -718,6 +805,7 @@ export function createVehicleBuilder(H: VehicleHelpers) {
 
   function buildVehicle(type: VehicleType, colorKey?: string): BuiltVehicle {
     if (type === 'taxi') return buildTaxi(colorKey === 'white' ? 0xeceff3 : 0xd99000);
+    if (type === 'sporttaxi') return buildSportTaxi(0xd99000);
     if (type === 'mercedes') {
       const col = colorKey === 'silver' ? 0x9aa4b0 : colorKey === 'white' ? 0xebeff4 : 0x11151c;
       return buildMercedes(col);

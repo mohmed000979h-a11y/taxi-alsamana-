@@ -151,6 +151,12 @@ export class GameAudio {
     if (this.master) {
       this.master.gain.value = this.muted ? 0 : this.vol;
     }
+    if (this.rainActive) {
+      this.setRain(true);
+    }
+    if (this.muted && this.seaGain && this.ctx) {
+      this.seaGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.12);
+    }
     return this.muted;
   }
 
@@ -201,6 +207,12 @@ export class GameAudio {
   chimeCash() {
     [988, 1318, 1568, 1976].forEach((f, i) => this.beep(f, 0.22, 'square', 0.12, i * 0.08));
     this.beep(2637, 0.5, 'sine', 0.18, 0.34);
+  }
+
+  greetSound() {
+    this.beep(587, 0.14, 'triangle', 0.22, 0);
+    this.beep(784, 0.18, 'triangle', 0.25, 0.12);
+    this.beep(880, 0.3, 'sine', 0.28, 0.26);
   }
 
   hornOn(freqs: [number, number]) {
@@ -329,10 +341,225 @@ export class GameAudio {
     src.start(t);
   }
 
+  private driftGain: GainNode | null = null;
+  private driftFilter: BiquadFilterNode | null = null;
+  private driftNoise: AudioBufferSourceNode | null = null;
+  private driftSquealGain: GainNode | null = null;
+  private driftSquealFilter: BiquadFilterNode | null = null;
+  private driftSquealOsc: OscillatorNode | null = null;
+
+  setDrift(intensity: number) {
+    const ctx = this.ctx;
+    if (!ctx || this.muted || !this.master) return;
+    const t = ctx.currentTime;
+    const clamped = clamp(intensity, 0, 1);
+
+    if (clamped > 0.05) {
+      if (!this.driftGain) {
+        const len = ctx.sampleRate * 2;
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 1150;
+        bp.Q.value = 4.2;
+
+        const g = ctx.createGain();
+        g.gain.value = 0.0001;
+
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(this.master);
+        src.start(t);
+
+        // Resonant rubber squeal harmonic layer
+        const squealOsc = ctx.createOscillator();
+        squealOsc.type = 'sawtooth';
+        squealOsc.frequency.value = 760;
+
+        const squealBp = ctx.createBiquadFilter();
+        squealBp.type = 'bandpass';
+        squealBp.frequency.value = 1520;
+        squealBp.Q.value = 6.5;
+
+        const squealGain = ctx.createGain();
+        squealGain.gain.value = 0.0001;
+
+        squealOsc.connect(squealBp);
+        squealBp.connect(squealGain);
+        squealGain.connect(this.master);
+        squealOsc.start(t);
+
+        this.driftGain = g;
+        this.driftFilter = bp;
+        this.driftNoise = src;
+        this.driftSquealGain = squealGain;
+        this.driftSquealFilter = squealBp;
+        this.driftSquealOsc = squealOsc;
+      }
+      this.driftGain.gain.setTargetAtTime(clamped * 0.34, t, 0.035);
+      if (this.driftFilter) {
+        this.driftFilter.frequency.setTargetAtTime(980 + clamped * 520, t, 0.04);
+      }
+      if (this.driftSquealGain && this.driftSquealOsc && this.driftSquealFilter) {
+        this.driftSquealGain.gain.setTargetAtTime(clamped * 0.085, t, 0.04);
+        this.driftSquealOsc.frequency.setTargetAtTime(680 + clamped * 220, t, 0.05);
+        this.driftSquealFilter.frequency.setTargetAtTime(1350 + clamped * 440, t, 0.05);
+      }
+    } else {
+      if (this.driftGain) this.driftGain.gain.setTargetAtTime(0.0001, t, 0.07);
+      if (this.driftSquealGain) this.driftSquealGain.gain.setTargetAtTime(0.0001, t, 0.07);
+    }
+  }
+
+  private rainGain: GainNode | null = null;
+  private rainNoise: AudioBufferSourceNode | null = null;
+  private rainActive = false;
+
+  setRain(active: boolean) {
+    this.rainActive = active;
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const t = ctx.currentTime;
+    const shouldPlay = active && !this.muted;
+
+    if (shouldPlay) {
+      if (!this.rainGain) {
+        const len = ctx.sampleRate * 3;
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        // Smooth pink-tinted noise so rain sounds natural and calm
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + white * 0.029;
+          b1 = 0.985 * b1 + white * 0.032;
+          b2 = 0.950 * b2 + white * 0.048;
+          data[i] = (b0 + b1 + b2 + white * 0.14) * 0.45;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 260;
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 2200;
+        lp.Q.value = 0.6;
+
+        const g = ctx.createGain();
+        g.gain.value = 0.0001;
+
+        src.connect(hp);
+        hp.connect(lp);
+        lp.connect(g);
+        g.connect(this.master);
+        src.start(t);
+
+        this.rainGain = g;
+        this.rainNoise = src;
+      }
+      this.rainGain.gain.setTargetAtTime(0.18, t, 0.35);
+    } else if (this.rainGain) {
+      this.rainGain.gain.setTargetAtTime(0.0001, t, 0.25);
+    }
+  }
+
+  micBeep(active: boolean) {
+    if (active) {
+      this.beep(880, 0.08, 'sine', 0.14, 0);
+      this.beep(1174, 0.1, 'sine', 0.16, 0.07);
+    } else {
+      this.beep(784, 0.08, 'sine', 0.12, 0);
+      this.beep(523, 0.1, 'sine', 0.1, 0.06);
+    }
+  }
+
+  private seaGain: GainNode | null = null;
+  private seaFilter: BiquadFilterNode | null = null;
+  private seaNoise: AudioBufferSourceNode | null = null;
+
+  setSeaAmbiance(distFromShore: number, isPlaying: boolean) {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const t = ctx.currentTime;
+    const shouldPlay = isPlaying && !this.muted && distFromShore < 155;
+
+    if (shouldPlay) {
+      if (!this.seaGain) {
+        const len = ctx.sampleRate * 4;
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        // Deep smooth ocean surf pink-brown noise
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0;
+        for (let i = 0; i < len; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.99886 * b0 + white * 0.0555;
+          b1 = 0.99332 * b1 + white * 0.0751;
+          b2 = 0.96900 * b2 + white * 0.1538;
+          b3 = 0.86650 * b3 + white * 0.3104;
+          data[i] = (b0 + b1 + b2 + b3 + white * 0.08) * 0.16;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 460;
+        lp.Q.value = 0.7;
+
+        const g = ctx.createGain();
+        g.gain.value = 0.0001;
+
+        src.connect(lp);
+        lp.connect(g);
+        g.connect(this.master);
+        src.start(t);
+
+        this.seaGain = g;
+        this.seaFilter = lp;
+        this.seaNoise = src;
+      }
+      const prox = clamp(1 - Math.max(0, distFromShore) / 155, 0, 1);
+      // Natural ocean swell rise and ebb every ~6.5 seconds
+      const waveSwell = 0.52 + 0.48 * Math.sin(t * 0.95);
+      const targetVol = prox * (0.09 + 0.15 * waveSwell);
+      this.seaGain.gain.setTargetAtTime(targetVol, t, 0.25);
+      if (this.seaFilter) {
+        this.seaFilter.frequency.setTargetAtTime(320 + 480 * waveSwell * prox, t, 0.25);
+      }
+    } else if (this.seaGain) {
+      this.seaGain.gain.setTargetAtTime(0.0001, t, 0.25);
+    }
+  }
+
   silenceEngine() {
     if (this.ctx && this.eng) {
       this.eng.eg.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03);
       this.eng.lg.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03);
+    }
+    if (this.driftGain && this.ctx) {
+      this.driftGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03);
+    }
+    if (this.driftSquealGain && this.ctx) {
+      this.driftSquealGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03);
+    }
+    if (this.rainGain && this.ctx) {
+      this.rainGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
+    }
+    if (this.seaGain && this.ctx) {
+      this.seaGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.12);
     }
   }
 
@@ -345,6 +572,9 @@ export class GameAudio {
   resume() {
     if (this.ctx && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
+    }
+    if (this.rainActive) {
+      this.setRain(true);
     }
   }
 }
