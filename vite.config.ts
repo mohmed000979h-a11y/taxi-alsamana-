@@ -27,6 +27,46 @@ export default defineConfig(() => {
           }
         },
       },
+      // Injects the full list of built files into dist/sw.js so the Service
+      // Worker can pre-cache the whole game during install (works fully offline
+      // from the very first visit). Must run after the assets copy above.
+      {
+        name: 'samaana-inject-sw-precache',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distDir = path.resolve(__dirname, 'dist');
+          const swPath = path.resolve(distDir, 'sw.js');
+          if (!fs.existsSync(swPath)) {
+            return;
+          }
+          const urls: string[] = [];
+          const walk = (dir: string): void => {
+            for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) {
+                walk(full);
+                continue;
+              }
+              const rel = path.relative(distDir, full).split(path.sep).join('/');
+              if (rel === 'sw.js' || rel.endsWith('.map')) {
+                continue;
+              }
+              urls.push('/' + rel);
+            }
+          };
+          walk(distDir);
+          const sw = fs.readFileSync(swPath, 'utf8');
+          const inject = `self.__PRECACHE_MANIFEST__ = ${JSON.stringify(urls)};`;
+          const patched = sw.replace(
+            /self\.__PRECACHE_MANIFEST__\s*=\s*self\.__PRECACHE_MANIFEST__\s*\|\|\s*\[\];/,
+            inject
+          );
+          fs.writeFileSync(swPath, patched, 'utf8');
+        },
+      },
     ],
     resolve: {
       alias: {
