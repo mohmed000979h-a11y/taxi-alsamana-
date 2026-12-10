@@ -1,5 +1,47 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   خط Cairo محلي (بدون إنترنت) — ملفات WOFF2 مستضافة داخل public/fonts.
+   خط متغيّر (Variable) يغطّي كل الأوزان من 200 إلى 1000.
+   ========================================================================== */
+@font-face {
+  font-family: "Cairo";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("/fonts/cairo-arabic.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF,
+    U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74,
+    U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE,
+    U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24,
+    U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47,
+    U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59,
+    U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A,
+    U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89,
+    U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+@font-face {
+  font-family: "Cairo";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("/fonts/cairo-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+    U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: "Cairo";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("/fonts/cairo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191,
+    U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   --g: #2ee66b;
   --y: #ffc928;
@@ -205,12 +247,263 @@ input[type="range"].radio-slider::-moz-range-thumb {
   }
 }
 
-@keyframes spinSlow {
-  to {
-    transform: rotate(360deg);
+/* ---------- Responsive & Safe-Area Layout (phones / tablets / desktop) ---------- */
+
+/* Fill the full visual viewport on modern mobile browsers (handles dynamic toolbars) */
+html,
+body,
+#root {
+  height: 100%;
+  height: 100dvh;
+  height: 100svh;
+}
+
+/* HUD corner elements respect device notches / rounded corners */
+#idBadge,
+#mapWrap,
+#money {
+  top: max(0.75rem, env(safe-area-inset-top));
+}
+#mapWrap {
+  left: max(0.75rem, env(safe-area-inset-left));
+}
+#money {
+  right: max(0.75rem, env(safe-area-inset-right));
+}
+
+/* Full-screen overlays keep clear of notch / home-indicator areas */
+#menu,
+#fullMap,
+#pauseOv,
+#nameGate {
+  padding-top: max(0.85rem, env(safe-area-inset-top));
+  padding-right: max(0.85rem, env(safe-area-inset-right));
+  padding-bottom: max(0.85rem, env(safe-area-inset-bottom));
+  padding-left: max(0.85rem, env(safe-area-inset-left));
+}
+
+/* Menus/modals never overflow the viewport; content scrolls inside instead */
+#menu,
+#fullMap {
+  max-height: 100dvh;
+  overscroll-behavior: contain;
+}
+
+/* Landscape phones (short height): compact the UI so nothing overlaps or gets cut */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tb {
+    width: 62px;
+    height: 62px;
+    font-size: 24px;
+    border-width: 2px;
+  }
+  .tb.sm {
+    width: 46px;
+    height: 46px;
+    font-size: 18px;
+  }
+  .tb.wide {
+    width: 94px;
+    height: 50px;
+    border-radius: 25px;
+    font-size: 15px;
+  }
+  .tb.tb-foot {
+    width: 96px;
+    height: 50px;
+    border-radius: 25px;
+    font-size: 13px;
+  }
+  #mapWrap {
+    width: 88px;
+    height: 88px;
+  }
+  #money {
+    padding: 5px 9px;
+    min-width: 100px;
+  }
+  #idBadge {
+    font-size: 11px;
+    padding: 3px 9px;
+  }
+  #bTouchToggle {
+    min-height: 32px;
+    padding: 4px 9px;
+    font-size: 11px;
   }
 }
 
+/* Very short landscape (e.g. iPhone SE landscape): shrink further */
+@media (orientation: landscape) and (max-height: 380px) {
+  .tb {
+    width: 54px;
+    height: 54px;
+    font-size: 21px;
+  }
+  .tb.sm {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+  }
+  .tb.wide {
+    width: 82px;
+    height: 44px;
+    font-size: 13px;
+  }
+  .tb.tb-foot {
+    width: 84px;
+    height: 44px;
+    font-size: 12px;
+  }
+  #mapWrap {
+    width: 74px;
+    height: 74px;
+  }
+}
+
+/* The rain toggle button gently pulses while the rain is falling */
+@keyframes rainPulse {
+  0%,
+  100% {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), 0 0 0 0 rgba(56, 189, 248, 0.55);
+  }
+  50% {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4), 0 0 0 7px rgba(56, 189, 248, 0);
+  }
+}
+
+.rain-active {
+  animation: rainPulse 1.8s ease-out infinite;
+}
+
+
 .spin-loader {
   animation: spinSlow 1s linear infinite;
+}
+
+/* Rotate-phone prompt animation on the portrait orientation notice */
+@keyframes rotatePhone {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  40%,
+  70% {
+    transform: rotate(-90deg);
+  }
+}
+
+.rotate-anim {
+  animation: rotatePhone 2.2s ease-in-out infinite;
+}
+
+/* Pop-in animation for the live room join notice */
+@keyframes joinPop {
+  0% {
+    transform: translate(-50%, -130px) scale(0.6);
+    opacity: 0;
+  }
+  18% {
+    transform: translate(-50%, -130px) scale(1.06);
+    opacity: 1;
+  }
+  30% {
+    transform: translate(-50%, -130px) scale(1);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.92;
+  }
+}
+
+.join-notice-pop {
+  animation: joinPop 0.6s ease-out both;
+}
+
+/* Drift indicator badge — shakes and glows while the taxi is sliding */
+@keyframes driftShake {
+  0%,
+  100% {
+    transform: translateX(-50%) rotate(-2deg) scale(1);
+  }
+  50% {
+    transform: translateX(-50%) rotate(2deg) scale(1.06);
+  }
+}
+
+.drift-badge {
+  animation: driftShake 0.35s ease-in-out infinite;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+/* Handbrake / drift touch button glow while held */
+@keyframes driftGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.65);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(249, 115, 22, 0);
+  }
+}
+
+.drift-on {
+  animation: driftGlow 0.6s ease-out infinite;
+}
+
+/* ==== Driving pedals (right-side 2×2 grid: تيربو / دريفت / رجوع / بنزين) ==== */
+.tb.pedal {
+  width: clamp(80px, 21vw, 122px);
+  height: clamp(58px, 15vw, 86px);
+  border-radius: 16px;
+  font-size: clamp(13px, 3.5vw, 18px);
+  line-height: 1.15;
+}
+
+.tb.tb-turbo {
+  background: linear-gradient(180deg, #fb923c, #ea580c);
+  border-color: #ffe1c4;
+  color: #fff;
+}
+.tb.tb-drift {
+  background: linear-gradient(180deg, #60a5fa, #2563eb);
+  border-color: #cfe3ff;
+  color: #fff;
+}
+.tb.tb-back {
+  background: linear-gradient(180deg, #cbd5e1, #94a3b8);
+  border-color: #eef2f7;
+  color: #1f2937;
+}
+.tb.tb-gas {
+  background: linear-gradient(180deg, #4ade80, #16a34a);
+  border-color: #d6ffe4;
+  color: #052e16;
+}
+
+.tb.tb-turbo.on,
+.tb.tb-turbo:active {
+  background: linear-gradient(180deg, #fcd34d, #f59e0b);
+  border-color: #fff;
+  transform: scale(0.95);
+}
+.tb.tb-drift.on,
+.tb.tb-drift:active {
+  background: linear-gradient(180deg, #93c5fd, #3b82f6);
+  border-color: #fff;
+  transform: scale(0.95);
+}
+.tb.tb-back.on,
+.tb.tb-back:active {
+  background: linear-gradient(180deg, #e2e8f0, #cbd5e1);
+  border-color: #fff;
+  transform: scale(0.95);
+}
+.tb.tb-gas.on,
+.tb.tb-gas:active {
+  background: linear-gradient(180deg, #86efac, #22c55e);
+  border-color: #fff;
+  transform: scale(0.95);
 }

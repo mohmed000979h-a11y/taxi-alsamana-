@@ -1,7 +1,7 @@
 export const WORLD = Object.freeze({
-  roadEnd: 1800,
-  roadWidth: 18,
-  boundZ: 540,
+  roadEnd: 1500,
+  roadWidth: 24,
+  boundZ: 420,
   roomLimit: 2,
   netHz: 8,
 });
@@ -40,8 +40,6 @@ export const FUEL_STATIONS: FuelStationDef[] = [
   { name: 'بنزينة طريق الأحياء القبلي', cx: 260, cz: 122, w: 16, d: 11, facing: 'S', padX: 260, padZ: 130.5, brandColor: '#b45309' },
   { name: 'بنزينة الحي الشمالي الغربي', cx: -350, cz: -84, w: 16, d: 11, facing: 'S', padX: -350, padZ: -75.5, brandColor: '#15803d' },
   { name: 'بنزينة المحطة — الشمال', cx: -55, cz: -223, w: 16, d: 11, facing: 'S', padX: -55, padZ: -214.5, brandColor: '#1e40af' },
-  { name: 'بنزينة مدخل السماعنة الغربي', cx: -1280, cz: 21, w: 16, d: 11, facing: 'N', padX: -1280, padZ: 12.4, brandColor: '#15803d' },
-  { name: 'بنزينة بوابة فاقوس الشرقية', cx: 1280, cz: 21, w: 16, d: 11, facing: 'N', padX: 1280, padZ: 12.4, brandColor: '#b45309' },
 ];
 
 export const PLACES: PlaceDef[] = [
@@ -58,21 +56,12 @@ export const PLACES: PlaceDef[] = [
   { n: 'سوق شرق السماعنة', x: 550, z: -92, market: true, category: 'market' },
   { n: 'مقابر غرب السماعنة', x: -550, z: 65, category: 'landmark' },
   { n: 'مقابر شرق السماعنة', x: 550, z: -92, category: 'landmark' },
-  { n: 'عزبة النخيل — السماعنة', x: 1100, z: 250, category: 'landmark' },
-  { n: 'حي الفردوس الغربي — السماعنة', x: -1100, z: -250, category: 'landmark' },
-  { n: 'حارة الهدى — السماعنة', x: -660, z: 112, category: 'road' },
-  { n: 'بوابة السماعنة الشرقية', x: 1450, z: 3, category: 'road' },
-  { n: 'بوابة السماعنة الغربية', x: -1450, z: 3, category: 'road' },
-  { n: 'آخر طريق فاقوس', x: 1680, z: 3, category: 'road' },
-  { n: 'مدخل السماعنة الغربي', x: -1680, z: 3, category: 'road' },
+  { n: 'آخر طريق فاقوس', x: 1120, z: 3, category: 'road' },
+  { n: 'مدخل السماعنة الغربي', x: -1120, z: 3, category: 'road' },
 ];
 
 export const LOCS: PlaceDef[] = [
   { n: 'موقف السماعنة', x: -40, z: 3, category: 'landmark' },
-  { n: 'موقف كوبري الحصنة', x: 196, z: 14, category: 'landmark' },
-  { n: 'كورنيش وشاطئ البحر', x: 20, z: 428, category: 'landmark' },
-  { n: 'شاطئ السماعنة الغربي', x: -420, z: 428, category: 'landmark' },
-  { n: 'كافيتريا الكورنيش — السماعنة', x: 420, z: 428, shop: true, category: 'landmark' },
   { n: 'كوبري العمدة — السماعنة', x: -152, z: -16, category: 'landmark' },
   { n: 'كوبري السماعنة الرئيسي', x: 20, z: -16, category: 'landmark' },
   { n: 'كوبري الحصنة — السماعنة', x: 164, z: -16, category: 'landmark' },
@@ -82,6 +71,8 @@ export const LOCS: PlaceDef[] = [
   { n: 'كوبري العمدة القبلي — السماعنة', x: -152, z: 165, category: 'landmark' },
   { n: 'بحر البقر — السماعنة', x: 20, z: 280, category: 'landmark' },
   { n: 'كوبري بحر البقر الغربي', x: -420, z: 280, category: 'landmark' },
+  { n: 'بحر السماعنة 🏖️', x: 0, z: 334, category: 'landmark' },
+  { n: 'موقف قبري الحطنة', x: 164, z: 34, category: 'landmark' },
   { n: 'المسجد الكبير — السماعنة', x: 20, z: -105, category: 'landmark' },
   { n: 'مسجد الرحمن — السماعنة', x: -90, z: 59, category: 'landmark' },
   { n: 'مسجد التقوى — السماعنة', x: -120, z: -20, category: 'landmark' },
@@ -119,6 +110,19 @@ export const JOBS = [
   'توصيل أهل البلد',
   'مشوار السوق',
   'زيارة العيلة',
+  'مشوار مستشفى ووحدة صحية',
+  'توصيل شنط الخضار والفاكهة',
+  'مشوار المدرسة والطلاب',
+  'توصيلة الفرح والمناسبات',
+  'مشوار المسجد والصلاة',
+  'توصيل مواسير وخضار للمزرعة',
+  'مشوار الموقف والسفر',
+  'توصيل أدوية من الصيدلية',
+  'مشوار المخبز والفرن',
+  'توصيل مهمات الجمعية الزراعية',
+  'مشوار القهوة والكشري',
+  'توصيلة المقابر والجنازة',
+  'توصيل خبز وطلبات البيوت',
 ];
 
 export function weddingReward(completed: number): number {
@@ -129,7 +133,7 @@ export function validRoom(code: unknown): code is string {
   return typeof code === 'string' && /^[A-Z0-9]{4,8}$/.test(code);
 }
 
-export type VehicleId = 'taxi' | 'micro' | 'tuk' | 'moto' | 'mercedes' | 'gclass' | 'peugeot';
+export type VehicleId = 'taxi' | 'micro' | 'tuk' | 'moto' | 'mercedes' | 'gclass' | 'peugeot' | 'pickup';
 
 export interface NetPlayerPacket {
   kind: 'state';
@@ -156,7 +160,7 @@ export function validPlayer(p: unknown): p is NetPlayerPacket {
     Math.abs(o.z) <= WORLD.boundZ &&
     typeof o.th === 'number' &&
     Number.isFinite(o.th) &&
-    ['taxi', 'micro', 'tuk', 'moto', 'mercedes', 'gclass', 'peugeot'].includes(String(o.type))
+    ['taxi', 'micro', 'tuk', 'moto', 'mercedes', 'gclass', 'peugeot', 'pickup'].includes(String(o.type))
   );
 }
 

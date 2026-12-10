@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FUEL_STATIONS, PLACES, WORLD, type FuelStationDef } from './rules';
 import { MARKET_STALL_SIGNS, UniqueShopDeck, type ShopTuple } from './shopsData';
 import { createVehicleBuilder, VEH, type BuiltVehicle, type VehicleType } from './vehicles';
@@ -11,9 +10,6 @@ export const BOUND_Z = WORLD.boundZ;
 
 export const SIDE_X = [-90, 20, 110];
 export const BRIDGES = [
-  { x: -1450, name: 'كوبري بوابة الغرب — السماعنة' },
-  { x: -1100, name: 'كوبري عزبة الفلاحين — السماعنة' },
-  { x: -960, name: 'كوبري النخيل الغربي — السماعنة' },
   { x: -780, name: 'كوبري المنشية — السماعنة' },
   { x: -550, name: 'كوبري الجبانة — السماعنة' },
   { x: -420, name: 'كوبري أبو عبد القادر — السماعنة' },
@@ -26,14 +22,8 @@ export const BRIDGES = [
   { x: 420, name: 'كوبري أبو شبانة — السماعنة' },
   { x: 550, name: 'كوبري شرق السماعنة' },
   { x: 780, name: 'كوبري عزبة السماعنة' },
-  { x: 960, name: 'كوبري النخيل الشرقي — السماعنة' },
-  { x: 1100, name: 'كوبري بستان فاقوس — السماعنة' },
-  { x: 1450, name: 'كوبري بوابة الشرق — السماعنة' },
 ];
 export const DRAIN_BRIDGES = [
-  { x: -1450, name: 'كوبري مصرف البوابة الغربية' },
-  { x: -1100, name: 'كوبري مصرف الفلاحين' },
-  { x: -960, name: 'كوبري مصرف النخيل الغربي' },
   { x: -780, name: 'كوبري المصرف الغربي — السماعنة' },
   { x: -550, name: 'كوبري مصرف الجبانة — السماعنة' },
   { x: -420, name: 'كوبري الغيط — السماعنة' },
@@ -42,33 +32,43 @@ export const DRAIN_BRIDGES = [
   { x: 20, name: 'كوبري الفرن — السماعنة' },
   { x: 110, name: 'كوبري المدرسة — السماعنة' },
   { x: 420, name: 'كوبري المصرف الشرقي — السماعنة' },
-  { x: 550, name: 'كوبري مصرف شرق السماعنة' },
   { x: 780, name: 'كوبري شرق المصرف — السماعنة' },
-  { x: 960, name: 'كوبري مصرف النخيل الشرقي' },
-  { x: 1100, name: 'كوبري مصرف بستان فاقوس' },
-  { x: 1450, name: 'كوبري مصرف البوابة الشرقية' },
 ];
 export const BAHR_Z = 294;
 export const BAHR_BRIDGES = [
-  { x: -1450, name: 'كوبري بحر البقر — البوابة الغربية' },
-  { x: -1100, name: 'كوبري بحر البقر — الفلاحين' },
-  { x: -960, name: 'كوبري بحر البقر — النخيل الغربي' },
-  { x: -780, name: 'كوبري بحر البقر — المنشية' },
-  { x: -550, name: 'كوبري بحر البقر — الجبانة' },
   { x: -420, name: 'كوبري بحر البقر الغربي — السماعنة' },
   { x: 20, name: 'كوبري بحر البقر الرئيسي — السماعنة' },
   { x: 420, name: 'كوبري بحر البقر الشرقي — السماعنة' },
-  { x: 550, name: 'كوبري بحر البقر — الشرق' },
-  { x: 780, name: 'كوبري بحر البقر — العزبة' },
-  { x: 960, name: 'كوبري بحر البقر — النخيل الشرقي' },
-  { x: 1100, name: 'كوبري بحر البقر — بستان فاقوس' },
-  { x: 1450, name: 'كوبري بحر البقر — البوابة الشرقية' },
 ];
 export const RAIL_Z = -151;
 export const PITCHES = [
   { x: -35, z: 105, w: 46, d: 29, name: 'ملعب الوحدة — السماعنة' },
   { x: 132, z: -108, w: 44, d: 26, name: 'ملعب المحطة — السماعنة' },
 ];
+
+/* ===== بحر السماعنة (منطقة سياحية كبيرة) ===== */
+export const BEACH_ROAD_Z = 318; // كورنيش بحر السماعنة
+export const BEACH_PROM_Z = 318; // ممشى الكورنيش
+export const BEACH_SAND_Z = 347; // منتصف الشاطئ الرملي الذهبي
+export const BEACH_SEA_Z = 452; // منتصف مياه البحر
+export const BEACH_SEA_D = 184; // عمق البحر (360 ← 544)
+export const BEACH_WATER_EDGE = 360; // خط الرمل/الماء
+
+// كل شمسية على الشاطئ: كرسي استرخاء + طاولة صغيرة. مواضع ثابتة لاستخدامها في كشف الجلوس.
+export interface BeachSpot {
+  x: number;
+  z: number;
+  yaw: number;
+}
+export const BEACH_CHAIRS: ReadonlyArray<BeachSpot> = (() => {
+  const out: BeachSpot[] = [];
+  for (let x = -300; x <= 300; x += 40) out.push({ x, z: 343, yaw: 0 });
+  for (let x = -280; x <= 300; x += 40) out.push({ x, z: 356, yaw: 0 });
+  return out;
+})();
+
+// شبكة الطرق المخطّطة الجديدة (واسعة وطويلة) في الأراضي المفتوحة شرق وغرب القرية
+export const BEACH_APPROACH_X = [-420, -152, -90, 20, 110, 420];
 
 export interface RoadSegment {
   x1: number;
@@ -116,55 +116,53 @@ export interface CropCellMapInfo {
 
 export const roads: RoadSegment[] = [
   { x1: -MAIN_ROAD_END, z1: 0, x2: MAIN_ROAD_END, z2: 0, w: WORLD.roadWidth },
+  // ===== شبكة الطرق المخطّطة الجديدة (واسعة وطويلة) =====
+  // كورنيش بحر السماعنة — شارع واسع بطول الخريطة كامل
+  { x1: -MAIN_ROAD_END, z1: BEACH_ROAD_Z, x2: MAIN_ROAD_END, z2: BEACH_ROAD_Z, w: 22 },
+  // شوارع عرضية واسعة تربط القرية بكورنيش البحر
+  ...BEACH_APPROACH_X.map((x) => ({ x1: x, z1: 260, x2: x, z2: BEACH_ROAD_Z, w: 14 })),
+  // حلقتان طويلتان واسعتان حول القرية
+  { x1: -MAIN_ROAD_END, z1: 260, x2: MAIN_ROAD_END, z2: 260, w: 20 },
+  { x1: -MAIN_ROAD_END, z1: -260, x2: MAIN_ROAD_END, z2: -260, w: 20 },
+  // طرق عرضية طويلة تصل أطراف القرية
+  { x1: -1400, z1: 140, x2: 1400, z2: 140, w: 11 },
+  { x1: -1400, z1: 200, x2: 1400, z2: 200, w: 10 },
+  { x1: -1400, z1: -205, x2: 1400, z2: -205, w: 10 },
+  // شوارع طولية واسعة في الأراضي الزراعية المفتوحة شرق وغرب القرية
+  { x1: -1260, z1: -340, x2: -1260, z2: 340, w: 18 },
+  { x1: 1260, z1: -340, x2: 1260, z2: 340, w: 18 },
+  { x1: 1150, z1: 100, x2: MAIN_ROAD_END, z2: 100, w: 16 },
+  { x1: 1150, z1: -100, x2: MAIN_ROAD_END, z2: -100, w: 16 },
+  { x1: 1150, z1: 220, x2: MAIN_ROAD_END, z2: 220, w: 16 },
+  { x1: -MAIN_ROAD_END, z1: 100, x2: -1150, z2: 100, w: 16 },
+  { x1: -MAIN_ROAD_END, z1: -100, x2: -1150, z2: -100, w: 16 },
+  { x1: -MAIN_ROAD_END, z1: 220, x2: -1150, z2: 220, w: 16 },
   // Central & Coptic/Omda north-south streets crossing canal, drain & Bahr El-Baqar bridges
-  { x1: -152, z1: -345, x2: -152, z2: 260, w: 11 }, // شارع كوبري العمدة وسوق السماعنة
-  { x1: -90, z1: -345, x2: -90, z2: 260, w: 11 },   // شارع كوبري الوحدة ومسجد الرحمن
-  { x1: 20, z1: -345, x2: 20, z2: 432, w: 13 },     // شارع كوبري السماعنة وكوبري بحر البقر الرئيسي وصولاً للكورنيش
-  { x1: 110, z1: -345, x2: 110, z2: 260, w: 11 },   // شارع كوبري المدارس والوحدة الصحية
-  { x1: 164, z1: -260, x2: 164, z2: 6, w: 13 },     // شارع كوبري الحصنة
+  { x1: -152, z1: -260, x2: -152, z2: 260, w: 11 }, // شارع كوبري العمدة وسوق السماعنة
+  { x1: -90, z1: -260, x2: -90, z2: 260, w: 11 },   // شارع كوبري الوحدة ومسجد الرحمن
+  { x1: 20, z1: -260, x2: 20, z2: BEACH_ROAD_Z, w: 14 }, // شارع كوبري السماعنة وكوبري بحر البقر الرئيسي
+  { x1: 110, z1: -260, x2: 110, z2: 260, w: 11 },   // شارع كوبري المدارس والوحدة الصحية
+  { x1: 164, z1: -260, x2: 164, z2: 60, w: 14 },     // شارع كوبري الحصنة (يمتد لموقف قبري الحطنة)
   { x1: -285, z1: -140, x2: -285, z2: 6, w: 10 },   // شارع كوبري الهندي
   // Central village cross-streets
   { x1: 20, z1: -34, x2: 164, z2: -34, w: 11 },
   { x1: 20, z1: -130, x2: 164, z2: -130, w: 11 },
-  { x1: -1450, z1: 140, x2: 1450, z2: 140, w: 11 }, // طريق الأحياء القبلي الأوسط الممدود
-  // Extended N-S neighborhood avenues crossing all 3 waterways & outer rings
-  ...[-1450, -1100, -960, -780, -550, -420, 420, 550, 780, 960, 1100, 1450].map((x) => ({
+  { x1: -1400, z1: 140, x2: 1400, z2: 140, w: 11 },   // طريق الأحياء القبلي الأوسط
+  // Neighborhood N-S streets between houses across outer bridges (including Bahr El-Baqar at -420 & 420)
+  ...[-780, -550, -420, 420, 550, 780].map((x) => ({
     x1: x,
-    z1: -345,
+    z1: -260,
     x2: x,
-    z2: 365,
+    z2: x === -420 || x === 420 ? BEACH_ROAD_Z : 260,
     w: 11,
   })),
-  // East-West streets woven right between front and back house rows across the expanded village!
-  { x1: -1680, z1: 56, x2: -242, z2: 56, w: 10 },
-  { x1: 218, z1: 56, x2: 1680, z2: 56, w: 10 },
-  { x1: -1680, z1: -66, x2: -242, z2: -66, w: 10 },
-  { x1: 218, z1: -66, x2: 1680, z2: -66, w: 10 },
-  { x1: -1450, z1: 200, x2: 1450, z2: 200, w: 10 },
-  { x1: -1450, z1: -205, x2: 1450, z2: -205, w: 10 },
-  // Outer village ring roads & far northern/southern avenues
-  { x1: -1480, z1: 260, x2: 1480, z2: 260, w: 14 },
-  { x1: -1480, z1: -260, x2: 1480, z2: -260, w: 14 },
-  { x1: -1460, z1: 365, x2: 1460, z2: 365, w: 12 },
-  { x1: -1460, z1: -345, x2: 1460, z2: -345, w: 12 },
-  // Paved Coastal Corniche Boulevard & wide connector roads ("طريق الكورنيش وشاطئ السماعنة")
-  { x1: -760, z1: 428, x2: 760, z2: 428, w: 16 },
-  { x1: -420, z1: 365, x2: -420, z2: 432, w: 12 },
-  { x1: 420, z1: 365, x2: 420, z2: 432, w: 12 },
-  // Narrow connecting side streets & alleys ("أزقة وشوارع جانبية") weaving between house blocks
-  { x1: -234, z1: 56, x2: -234, z2: 140, w: 7.5 },
-  { x1: -345, z1: 0, x2: -345, z2: 140, w: 8 },
-  { x1: -660, z1: 0, x2: -660, z2: 140, w: 8 },
-  { x1: -660, z1: -345, x2: -660, z2: -66, w: 8 },
-  { x1: 310, z1: 0, x2: 310, z2: 140, w: 8 },
-  { x1: 310, z1: -345, x2: 310, z2: -66, w: 8 },
-  { x1: 660, z1: 0, x2: 660, z2: 140, w: 8 },
-  { x1: 660, z1: -345, x2: 660, z2: -66, w: 8 },
-  { x1: -1450, z1: 112, x2: -545, z2: 112, w: 7.5 },
-  { x1: -468, z1: 112, x2: -234, z2: 112, w: 7.5 },
-  { x1: 218, z1: 112, x2: 1450, z2: 112, w: 7.5 },
-  { x1: -1450, z1: -126, x2: -242, z2: -126, w: 7.5 },
-  { x1: 218, z1: -126, x2: 1450, z2: -126, w: 7.5 },
+  // East-West streets woven right between front and back house rows!
+  { x1: -1400, z1: 56, x2: -242, z2: 56, w: 10 },
+  { x1: 218, z1: 56, x2: 1400, z2: 56, w: 10 },
+  { x1: -1400, z1: -66, x2: -242, z2: -66, w: 10 },
+  { x1: 218, z1: -66, x2: 1400, z2: -66, w: 10 },
+  { x1: -780, z1: 200, x2: 780, z2: 200, w: 10 },
+  { x1: -780, z1: -205, x2: 780, z2: -205, w: 10 },
 ];
 
 export interface MarketShopper {
@@ -221,7 +219,6 @@ export interface NpcVehicle {
   spinY: number;
   spinZ: number;
   respawnTimer: number;
-  stuckTime: number;
 }
 
 export type SignalLightState = 'green' | 'yellow' | 'red';
@@ -304,6 +301,22 @@ export interface Pedestrian {
   vz: number;
   fallYaw: number;
   fallSide: number;
+}
+
+export interface BeachVisitor {
+  root: THREE.Group;
+  body: THREE.Group;
+  legs: THREE.Group[];
+  arms: THREE.Group[];
+  mode: 'walk' | 'stand';
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  t: number;
+  dir: number;
+  speed: number;
+  phase: number;
 }
 
 export interface MosqueWalker {
@@ -486,6 +499,27 @@ export function applyPrayerPose(rig: PersonRig, cycleTime: number) {
   rig.arms[1].rotation.set(arx, 0, arz);
 }
 
+/** Relaxed beach-chair sitting / standing pose for the player character. */
+export function applySittingPose(rig: PersonRig, sitting: boolean, idleTime = 0) {
+  if (!sitting) {
+    rig.body.position.set(0, 0, 0);
+    rig.body.rotation.set(0, 0, 0);
+    rig.legs[0].rotation.set(0, 0, 0);
+    rig.legs[1].rotation.set(0, 0, 0);
+    rig.arms[0].rotation.set(0, 0, 0);
+    rig.arms[1].rotation.set(0, 0, 0);
+    return;
+  }
+  const breathe = Math.sin(idleTime * 1.5) * 0.02;
+  const sway = Math.sin(idleTime * 0.6) * 0.05;
+  rig.body.position.set(0, -0.3 + breathe, 0);
+  rig.body.rotation.set(0.05, sway * 0.5, 0);
+  rig.legs[0].rotation.set(-1.42, 0, 0.08);
+  rig.legs[1].rotation.set(-1.42, 0, -0.08);
+  rig.arms[0].rotation.set(-0.42 + breathe, 0, -0.16);
+  rig.arms[1].rotation.set(-0.42 + breathe, 0, 0.16);
+}
+
 export function mulberry32(a: number) {
   return function () {
     a |= 0;
@@ -522,48 +556,14 @@ export function createWorldManager(scene: THREE.Scene) {
   const parkedBikes: ParkedBike[] = [];
   const NPCS: NpcVehicle[] = [];
   const pedestrians: Pedestrian[] = [];
+  const beachVisitors: BeachVisitor[] = [];
   const marketShoppers: MarketShopper[] = [];
   const mosqueWalkers: MosqueWalker[] = [];
   const mosqueWorshippers: MosqueWorshipper[] = [];
   const farmWorkers: FarmWorker[] = [];
   const pitchMatches: PitchMatch[] = [];
   const trafficSignals: TrafficSignal[] = [];
-  interface ResidentSpot {
-    x: number;
-    y: number;
-    z: number;
-    yaw: number;
-    pose: 'sit' | 'stand';
-    hasChair: boolean;
-    hasTable: boolean;
-    hasTea: boolean;
-    isTracksuit: boolean;
-    shirtHex: number;
-    pantsHex: number;
-    skinHex: number;
-    hairHex: number;
-    chairHex: number;
-    phase: number;
-    talkSpeed: number;
-  }
-  const residentSpots: ResidentSpot[] = [];
-  let livingUpdateFn: ((dt: number, px: number, pz: number) => void) | null = null;
-  let innerRoomMatHouse: THREE.MeshStandardMaterial | null = null;
-  let innerRoomMatMosque: THREE.MeshStandardMaterial | null = null;
   let signalClock = 0;
-  let asphaltMat: THREE.MeshStandardMaterial | null = null;
-  const seaVessels: Array<{
-    root: THREE.Group;
-    x: number;
-    z: number;
-    dir: number;
-    speed: number;
-    phase: number;
-    bobAmp: number;
-    rollAmp: number;
-    limitX: number;
-  }> = [];
-  let seaFoamMesh: THREE.Mesh | null = null;
   const train = new THREE.Group();
   let trainDirection = 1;
 
@@ -707,147 +707,65 @@ export function createWorldManager(scene: THREE.Scene) {
 
   const vehicleBuilder = createVehicleBuilder({ mat, box, textTex, textMat, rpick });
 
-  function drawWindowSilhouette(g: CanvasRenderingContext2D, ox: number, variant: number, isEmissive: boolean) {
-    if (isEmissive) {
-      // Warm glowing interior room behind glass
-      const gr = g.createLinearGradient(ox + 34, 20, ox + 34, 90);
-      gr.addColorStop(0, variant === 0 ? '#ffd77a' : '#ffbf5e');
-      gr.addColorStop(1, variant === 0 ? '#e88b2a' : '#c96f1e');
-      g.fillStyle = gr;
-      g.fillRect(ox + 38, 24, 52, 62);
-    } else {
-      // Daylight tinted warm room glass
-      const gr = g.createLinearGradient(ox + 34, 20, ox + 34, 90);
-      gr.addColorStop(0, variant === 0 ? '#9cc2d4' : '#b7ab8e');
-      gr.addColorStop(1, variant === 0 ? '#6e8c9c' : '#8a724d');
-      g.fillStyle = gr;
-      g.fillRect(ox + 38, 24, 52, 62);
-    }
-
-    // Subtle curtain drapes on window edges
-    g.fillStyle = isEmissive ? 'rgba(90, 35, 12, 0.42)' : 'rgba(40, 28, 20, 0.28)';
-    g.fillRect(ox + 38, 24, 8, 62);
-    g.fillRect(ox + 82, 24, 8, 62);
-
-    // Lifelike human silhouette sitting or standing inside the room!
-    g.fillStyle = isEmissive ? 'rgba(32, 18, 10, 0.78)' : 'rgba(24, 28, 34, 0.42)';
-    if (variant === 0) {
-      // Standing person looking near the window
-      g.beginPath();
-      g.arc(ox + 56, 46, 6.5, 0, Math.PI * 2);
-      g.fill();
-      g.fillRect(ox + 48, 54, 16, 32);
-    } else {
-      // Seated person at a table inside the room
-      g.beginPath();
-      g.arc(ox + 68, 54, 6, 0, Math.PI * 2);
-      g.fill();
-      g.fillRect(ox + 60, 61, 16, 25);
-      // Warm table lamp glow silhouette
-      g.fillRect(ox + 44, 69, 14, 17);
-    }
-
-    // Window center mullion crossbar
-    g.fillStyle = isEmissive ? '#22150c' : '#2b3a46';
-    g.fillRect(ox + 62, 24, 4, 62);
-    g.fillRect(ox + 38, 53, 52, 3);
-  }
-
   function facadeCanvas(wall: string, style: string) {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 128;
+    c.width = c.height = 128;
     const g = c.getContext('2d')!;
     g.fillStyle = wall;
-    g.fillRect(0, 0, 256, 128);
-    if (style === 'brick') {
-      g.fillStyle = 'rgba(255,244,230,0.22)';
-      for (let row = 0; row < 128; row += 16) {
-        g.fillRect(0, row, 256, 2);
-        const shift = (row / 16) % 2 === 0 ? 0 : 16;
-        for (let col = shift; col < 256; col += 32) {
-          g.fillRect(col, row, 2, 16);
-        }
-      }
-      g.fillStyle = 'rgba(0,0,0,0.08)';
-      for (let row = 4; row < 128; row += 16) {
-        g.fillRect((row * 7) % 190, row, 24, 9);
-      }
+    g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 220; i++) {
+      g.fillStyle = 'rgba(0,0,0,' + (Math.random() * 0.06).toFixed(3) + ')';
+      g.fillRect(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 4, 2 + Math.random() * 4);
     }
-    for (let i = 0; i < 360; i++) {
-      g.fillStyle = 'rgba(0,0,0,' + (Math.random() * 0.055).toFixed(3) + ')';
-      g.fillRect(Math.random() * 256, Math.random() * 128, 2 + Math.random() * 4, 2 + Math.random() * 4);
+    g.fillStyle = 'rgba(0,0,0,0.2)';
+    g.fillRect(0, 122, 128, 6);
+    if (style === 'shutter') {
+      g.fillStyle = '#3d2f22';
+      g.fillRect(30, 20, 68, 76);
+      g.fillStyle = '#3f7d6e';
+      g.fillRect(33, 23, 30, 70);
+      g.fillRect(65, 23, 30, 70);
+      g.fillStyle = 'rgba(0,0,0,0.25)';
+      for (let y = 27; y < 92; y += 6) {
+        g.fillRect(33, y, 30, 2);
+        g.fillRect(65, y, 30, 2);
+      }
+    } else if (style === 'balcony') {
+      g.fillStyle = '#2b3a46';
+      g.fillRect(34, 18, 60, 70);
+      g.fillStyle = '#6fa2c4';
+      g.fillRect(38, 22, 24, 62);
+      g.fillRect(66, 22, 24, 62);
+      g.fillStyle = '#333';
+      g.fillRect(20, 92, 88, 5);
+      for (let x = 22; x < 108; x += 8) g.fillRect(x, 92, 2, 22);
+    } else if (style === 'arch') {
+      g.fillStyle = '#1f6f5c';
+      g.beginPath();
+      g.moveTo(40, 104);
+      g.lineTo(40, 52);
+      g.arc(64, 52, 24, Math.PI, 0);
+      g.lineTo(88, 104);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = '#d8c88a';
+      g.lineWidth = 4;
+      g.stroke();
+    } else {
+      g.fillStyle = '#2b3a46';
+      g.fillRect(36, 22, 56, 64);
+      g.fillStyle = '#8dbbd6';
+      g.fillRect(40, 26, 22, 56);
+      g.fillRect(66, 26, 22, 56);
+      g.fillStyle = 'rgba(255,255,255,0.25)';
+      g.fillRect(40, 26, 22, 12);
+      g.fillRect(66, 26, 22, 12);
     }
-    g.fillStyle = 'rgba(0,0,0,0.22)';
-    g.fillRect(0, 122, 256, 6);
-
-    [0, 128].forEach((ox, idx) => {
-      if (style === 'shutter') {
-        g.fillStyle = '#3d2f22';
-        g.fillRect(ox + 30, 20, 68, 74);
-        drawWindowSilhouette(g, ox, idx, false);
-        g.fillStyle = '#2d7a64';
-        g.fillRect(ox + 20, 22, 14, 70);
-        g.fillRect(ox + 94, 22, 14, 70);
-      } else if (style === 'balcony') {
-        g.fillStyle = '#2b3a46';
-        g.fillRect(ox + 34, 18, 60, 70);
-        drawWindowSilhouette(g, ox, idx, false);
-        g.fillStyle = '#262b30';
-        g.fillRect(ox + 20, 92, 88, 5);
-        for (let x = 22; x < 108; x += 8) g.fillRect(ox + x, 92, 2, 22);
-      } else if (style === 'arch') {
-        g.fillStyle = '#1f6f5c';
-        g.beginPath();
-        g.moveTo(ox + 40, 102);
-        g.lineTo(ox + 40, 52);
-        g.arc(ox + 64, 52, 24, Math.PI, 0);
-        g.lineTo(ox + 88, 102);
-        g.closePath();
-        g.fill();
-        g.strokeStyle = '#d8c88a';
-        g.lineWidth = 4;
-        g.stroke();
-        drawWindowSilhouette(g, ox, idx, false);
-      } else if (style === 'brick') {
-        g.fillStyle = '#e8dfd1';
-        g.fillRect(ox + 32, 18, 64, 72);
-        g.fillStyle = '#243442';
-        g.fillRect(ox + 36, 22, 56, 64);
-        drawWindowSilhouette(g, ox, idx, false);
-      } else {
-        g.fillStyle = '#2b3a46';
-        g.fillRect(ox + 36, 22, 56, 64);
-        drawWindowSilhouette(g, ox, idx, false);
-      }
-    });
-    return c;
-  }
-
-  function facadeEmissiveCanvas(style: string) {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 128;
-    const g = c.getContext('2d')!;
-    g.fillStyle = '#000000';
-    g.fillRect(0, 0, 256, 128);
-    // Tile 2 windows: first bright warm room with standing silhouette, second cozy amber room with seated silhouette
-    [0, 128].forEach((ox, idx) => {
-      if (style === 'arch' && idx === 1) {
-        // Keep a few secondary arch windows softly dim for natural realism
-        g.fillStyle = '#5a3a18';
-        g.fillRect(ox + 40, 30, 48, 56);
-        return;
-      }
-      drawWindowSilhouette(g, ox, idx, true);
-    });
     return c;
   }
 
   const baseFacade = new Map<string, THREE.CanvasTexture>();
-  const baseFacadeEmissive = new Map<string, THREE.CanvasTexture>();
   const facadeCache = new Map<string, THREE.CanvasTexture>();
-  const facadeEmissiveCache = new Map<string, THREE.CanvasTexture>();
   const facadeMatCache = new Map<string, THREE.MeshStandardMaterial>();
   function facadeTex(wall: string, style: string, rx: number, ry: number) {
     rx = Math.max(1, Math.round(rx));
@@ -873,40 +791,14 @@ export function createWorldManager(scene: THREE.Scene) {
     facadeCache.set(key, t);
     return t;
   }
-  function facadeEmissiveTex(style: string, rx: number, ry: number) {
-    rx = Math.max(1, Math.round(rx));
-    ry = Math.max(1, Math.round(ry));
-    const key = style + rx + 'x' + ry;
-    let t = facadeEmissiveCache.get(key);
-    if (t) return t;
-    let b = baseFacadeEmissive.get(style);
-    if (!b) {
-      b = new THREE.CanvasTexture(facadeEmissiveCanvas(style));
-      b.colorSpace = THREE.SRGBColorSpace;
-      b.anisotropy = 4;
-      b.wrapS = b.wrapT = THREE.RepeatWrapping;
-      baseFacadeEmissive.set(style, b);
-    }
-    t = b.clone();
-    t.needsUpdate = true;
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(rx, ry);
-    facadeEmissiveCache.set(key, t);
-    return t;
-  }
   function facadeMat(wall: string, style: string, rx: number, ry: number) {
-    rx = Math.max(1, Math.round(rx / 2));
+    rx = Math.max(1, Math.round(rx));
     ry = Math.max(1, Math.round(ry));
     const key = wall + '|' + style + '|' + rx + 'x' + ry;
     let m = facadeMatCache.get(key);
     if (!m) {
       m = new THREE.MeshStandardMaterial({
         map: facadeTex(wall, style, rx, ry),
-        emissive: new THREE.Color(0xffb84d),
-        emissiveMap: facadeEmissiveTex(style, rx, ry),
-        emissiveIntensity: 0.3,
         roughness: 0.86,
         metalness: 0.04,
       });
@@ -1039,8 +931,6 @@ export function createWorldManager(scene: THREE.Scene) {
       return false;
     if (z > -20 - m && z < -12 + m) return false;
     if (z > 162 - m && z < 168 + m) return false;
-    if (x > 177 - m && x < 215 + m && z > 11 - m && z < 39 + m) return false;
-    if (z > 416 - m) return false; // Keep random village foliage off the Corniche, beach & sea
     return freeObs(x, z, m);
   }
 
@@ -1070,21 +960,20 @@ export function createWorldManager(scene: THREE.Scene) {
   }
 
   const WALLS = [
-    '#e6d5b8', // warm limestone beige
-    '#d9c19c', // desert beige
-    '#cbb48c', // sandstone beige
-    '#f4df9d', // light sunlit yellow
-    '#edd07d', // warm ochre yellow
-    '#b5543a', // classic Egyptian red brick
-    '#c86b4b', // terracotta brick
-    '#9e442f', // deep clay brick
-    '#f5f2eb', // clean chalk white
-    '#eae4d8', // warm off-white
-    '#c3c7ca', // cool plaster grey
-    '#aeb4b9', // stone grey
-    '#c7ddd2', // soft sage mint
+    '#d9c59a',
+    '#e3d4b0',
+    '#c9b78c',
+    '#e8d9a8',
+    '#b9c8c4',
+    '#d6b7a0',
+    '#c4a484',
+    '#e6ddc8',
+    '#a9573a',
+    '#bfc3c4',
+    '#dfe8d2',
+    '#e9c9c0',
   ];
-  const STYLES = ['win', 'shutter', 'balcony', 'brick', 'arch'];
+  const STYLES = ['win', 'shutter', 'balcony'];
   const FACE: Record<'N' | 'S' | 'E' | 'W', { dx: number; dz: number; ry: number }> = {
     N: { dx: 0, dz: -1, ry: Math.PI },
     S: { dx: 0, dz: 1, ry: 0 },
@@ -1226,69 +1115,8 @@ export function createWorldManager(scene: THREE.Scene) {
 
     const sideMat = facadeMat(o.wall, o.style, fd / 3.4, 1);
     const frontMat = facadeMat(o.wall, o.style, wingW / 2.8, 1);
-    if (!innerRoomMatMosque) {
-      innerRoomMatMosque = new THREE.MeshStandardMaterial({
-        color: 0xf5ecd6,
-        emissive: new THREE.Color(0xffb84d),
-        emissiveIntensity: 0.12,
-        roughness: 0.85,
-      });
-    }
-    if (!innerRoomMatHouse) {
-      innerRoomMatHouse = new THREE.MeshStandardMaterial({
-        color: 0xe9dec8,
-        emissive: new THREE.Color(0xffb84d),
-        emissiveIntensity: 0.12,
-        roughness: 0.85,
-      });
-    }
-    const innerMat = o.isMosque ? innerRoomMatMosque : innerRoomMatHouse;
+    const innerMat = mat(o.isMosque ? 0xf5ecd6 : 0xe9dec8, { roughness: 0.85 });
     const roofM = mat(0x8d8a84, { roughness: 0.92 });
-
-    // Helper to convert building-local coordinates to world space for InstancedMesh resident placement
-    const cosR = Math.cos(F.ry);
-    const sinR = Math.sin(F.ry);
-    const toWorldXZ = (lx: number, lz: number): [number, number] => [
-      cx + lx * cosR + lz * sinR,
-      cz - lx * sinR + lz * cosR,
-    ];
-    const addSpot = (
-      lx: number,
-      ly: number,
-      lz: number,
-      localYaw: number,
-      pose: 'sit' | 'stand',
-      hasChair: boolean,
-      hasTable: boolean,
-      hasTea: boolean,
-      guardRoad = false
-    ) => {
-      if (residentSpots.length >= 460) return;
-      const [wx, wz] = toWorldXZ(lx, lz);
-      if (guardRoad && roadHit(wx, wz, 1.35)) return;
-      const isTrk = pose === 'sit' ? R() < 0.42 : R() < 0.35;
-      const shirtPool = [0x124734, 0x182b49, 0xf2ece0, 0x3b5998, 0x7a5a3a, 0x8e3b46, 0x2a4d69];
-      const skinPool = [0xe0ac82, 0xc68a5e, 0xa9714a, 0xefc7a0];
-      const shirtHex = isTrk ? (R() < 0.55 ? 0x124734 : 0x182b49) : shirtPool[Math.floor(R() * shirtPool.length)];
-      residentSpots.push({
-        x: wx,
-        y: ly,
-        z: wz,
-        yaw: F.ry + localYaw,
-        pose,
-        hasChair,
-        hasTable,
-        hasTea,
-        isTracksuit: isTrk,
-        shirtHex,
-        pantsHex: isTrk ? shirtHex : R() < 0.5 ? 0x25303d : 0x4a3f35,
-        skinHex: skinPool[Math.floor(R() * skinPool.length)],
-        hairHex: 0x191410,
-        chairHex: R() < 0.5 ? 0x7c512f : 0x1f4e78,
-        phase: R() * Math.PI * 2,
-        talkSpeed: 1.5 + R() * 1.4,
-      });
-    };
 
     // 1. Walkable Interior Floor & Ceiling Slab (so you can walk straight inside!)
     plane(fw - wallT, fd - wallT, getInteriorFloorMat(o.isMosque), 0, 0.04, 0, bg);
@@ -1322,7 +1150,7 @@ export function createWorldManager(scene: THREE.Scene) {
     box(0.14, doorH, wallT + 0.08, frameMat, doorW / 2, doorH / 2, frontZ, bg, false);
     box(0.1, doorH - 0.1, Math.min(1.1, doorW * 0.44), frameMat, -doorW / 2 + 0.12, (doorH - 0.1) / 2, frontZ - 0.65, bg, false);
 
-    // Interior furnishings + Instanced human activity inside shops, cafes & homes!
+    // Interior furnishings (fast, non-shadow-casting)
     if (o.isMosque) {
       // Mihrab prayer niche on back wall + wooden Minbar + chandelier
       box(2.2, 2.5, 0.25, mat(0x237d5e), 0, 1.25, backZ + 0.35, bg, false);
@@ -1339,34 +1167,13 @@ export function createWorldManager(scene: THREE.Scene) {
       // Interior shop counter + shelves along back wall
       box(Math.min(3.4, fw * 0.46), 0.92, 0.72, mat(0x6f4b28), 0, 0.46, -fd * 0.12, bg, false);
       box(fw * 0.7, 1.9, 0.38, mat(0x8b6238), 0, 1.0, backZ + 0.48, bg, false);
-      // Shopkeeper standing behind the counter facing customers
-      addSpot(0, 0.04, -fd * 0.12 - 0.64, 0, 'stand', false, false, false);
-      if (fw >= 7.5 && Math.abs(Math.round(cx + cz)) % 2 === 0) {
-        addSpot(fw * 0.19, 0.04, fd * 0.12, Math.PI - 0.35, 'stand', false, false, false);
-      }
-      if (o.shop[0].includes('قهوة')) {
-        // Sidewalk Baladi cafe chairs & tables right outside the coffee shop
-        addSpot(-wingX * 0.72, 0.04, fd / 2 + 1.35, 0.35, 'sit', true, true, true, true);
-        addSpot(wingX * 0.72, 0.04, fd / 2 + 1.35, -0.35, 'sit', true, false, true, true);
-      }
     } else {
       // House interior seating sofa & low table
       box(Math.min(2.6, fw * 0.42), 0.55, 0.78, mat(0x7c362e), 0, 0.28, backZ + 0.75, bg, false);
       box(1.1, 0.35, 0.7, mat(0x6b4423), 0, 0.18, backZ + 1.85, bg, false);
-      if (!o.special && Math.abs(Math.round(cx * 7 + cz)) % 2 === 0) {
-        // Family sitting inside the warmly lit living room
-        addSpot(-0.52, 0.04, backZ + 1.02, 0.18, 'sit', false, false, true);
-        addSpot(0.52, 0.04, backZ + 1.02, -0.18, 'sit', false, false, false);
-      }
-      // Front porch / mastaba chair beside the front doorway on residential streets
-      if (!o.special && Math.abs(Math.round(cx * 5 + cz * 3)) % 2 === 0) {
-        const sideSign = Math.round(cx) % 2 === 0 ? 1 : -1;
-        const pxLocal = sideSign * Math.min(fw * 0.36, wingX);
-        addSpot(pxLocal, 0.04, fd / 2 + 0.75, -sideSign * 0.22, 'sit', true, true, true, true);
-      }
     }
 
-    // 3. Upper Stories (Floors >= 2) + 3D Projecting Egyptian Balconies & Rooftop Details
+    // 3. Upper Stories (Floors >= 2) built as a single efficient box!
     if (floors > 1) {
       const upH = (floors - 1) * gfH;
       const upX = facadeMat(o.wall, o.style, fd / 3.4, floors - 1);
@@ -1379,39 +1186,10 @@ export function createWorldManager(scene: THREE.Scene) {
       upper.receiveShadow = true;
       bg.add(upper);
       shadows.push(upper);
-
-      // 3D Upper-Floor Projecting Balconies ("بلكونات") on residential fronts + Seated Residents!
-      if (!o.isMosque && (o.style === 'balcony' || (!o.special && Math.abs(Math.round(cx * 3 + cz)) % 3 === 0))) {
-        const balcW = Math.min(fw * 0.62, 5.2);
-        const slabMat = mat(0xd8d3c8, { roughness: 0.85 });
-        const railMat = mat(0x282d33, { metalness: 0.45, roughness: 0.4 });
-        const startFl = o.shop ? 2 : 1;
-        for (let fl = startFl; fl < floors; fl++) {
-          const by = fl * gfH + 0.08;
-          const bz = fd / 2 + 0.44;
-          box(balcW, 0.16, 0.9, slabMat, 0, by, bz, bg, false);
-          box(balcW, 0.08, 0.08, railMat, 0, by + 0.85, bz + 0.4, bg, false);
-          box(0.08, 0.85, 0.9, railMat, -balcW / 2 + 0.04, by + 0.42, bz, bg, false);
-          box(0.08, 0.85, 0.9, railMat, balcW / 2 - 0.04, by + 0.42, bz, bg, false);
-          // Populate balcony chairs with neighbors chatting and drinking tea
-          if (balcW >= 3.2 && fl === startFl) {
-            addSpot(-0.82, by + 0.08, bz - 0.06, 0.28, 'sit', true, true, true);
-            addSpot(0.82, by + 0.08, bz - 0.06, -0.28, 'sit', true, false, true);
-          } else if (fl === startFl || Math.abs(Math.round(cx + fl)) % 2 === 0) {
-            addSpot(0, by + 0.08, bz - 0.06, 0.06, 'sit', true, false, true);
-          }
-        }
-      }
     }
     box(fw + 0.4, 0.22, fd + 0.4, mat(0x9c9a94, { roughness: 0.9 }), 0, totalH + 0.1, 0, bg, false);
 
     if (!o.special) {
-      // Rooftop parapet trim for architectural character
-      if (R() < 0.68) {
-        const paraMat = mat(0x88847c, { roughness: 0.92 });
-        box(fw + 0.36, 0.48, 0.18, paraMat, 0, totalH + 0.34, fd / 2 + 0.11, bg, false);
-        box(fw + 0.36, 0.48, 0.18, paraMat, 0, totalH + 0.34, -fd / 2 - 0.11, bg, false);
-      }
       if (R() < 0.55) {
         const t = new THREE.Mesh(tankGeo, mat(0x1c1c1c, { roughness: 0.6 }));
         t.position.set(rr(-fw / 3, fw / 3), totalH + 0.75, rr(-fd / 3, fd / 3));
@@ -1768,112 +1546,23 @@ export function createWorldManager(scene: THREE.Scene) {
     g.rotation.y = ry;
     scene.add(g);
     const px = w / 2 - 0.5;
-    const gray = mat(0x3a3f45, { metalness: 0.8, roughness: 0.3 });
-    const pillarH = h + 4.2; // High clearance so signs never obstruct road or vehicles
-    box(0.3, pillarH, 0.3, gray, -px, pillarH / 2, 0, g);
-    box(0.3, pillarH, 0.3, gray, px, pillarH / 2, 0, g);
+    const gray = mat(0x555a60);
+    box(0.25, h + 2.4, 0.25, gray, -px, (h + 2.4) / 2, 0, g);
+    box(0.25, h + 2.4, 0.25, gray, px, (h + 2.4) / 2, 0, g);
     const b = new THREE.Mesh(
       new THREE.PlaneGeometry(w, h),
       textMat(lines, 512, Math.round((512 * h) / w), bg, fg, '#ffffff')
     );
-    b.position.set(0, h / 2 + 4.2, 0.2);
+    b.position.set(0, h / 2 + 2.4, 0.2);
     g.add(b);
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat(0x282c32));
-    back.position.set(0, h / 2 + 4.2, 0.12);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat(0x444a50));
+    back.position.set(0, h / 2 + 2.4, 0.12);
     back.rotation.y = Math.PI;
     g.add(back);
     const c = Math.cos(ry);
     const s = Math.sin(ry);
-    addObs(x + -px * c, z - -px * s, 0.6, 0.6);
-    addObs(x + px * c, z - px * s, 0.6, 0.6);
-  }
-
-  function officialEgyptianSign(
-    x: number,
-    z: number,
-    ry: number,
-    headline: string,
-    subline: string,
-    w = 9.2,
-    h = 3.2
-  ) {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.rotation.y = ry;
-    scene.add(g);
-
-    const steel = mat(0x28303a, { metalness: 0.75, roughness: 0.28 });
-    const baseConcrete = mat(0xcbd2d9, { roughness: 0.85 });
-    const px = w / 2 - 0.8;
-    const clearH = 3.6;
-    // Sidewalk concrete plinth bases
-    box(0.85, 0.35, 0.85, baseConcrete, -px, 0.18, 0, g);
-    box(0.85, 0.35, 0.85, baseConcrete, px, 0.18, 0, g);
-    box(0.28, clearH + h, 0.28, steel, -px, (clearH + h) / 2, 0, g);
-    box(0.28, clearH + h, 0.28, steel, px, (clearH + h) / 2, 0, g);
-
-    // Official canvas artwork with Egyptian Tricolor Ribbon (Red / White + Eagle Seal / Black)
-    const cw = 768;
-    const ch = Math.round((cw * h) / w);
-    const canvas = document.createElement('canvas');
-    canvas.width = cw;
-    canvas.height = ch;
-    const cg = canvas.getContext('2d')!;
-    cg.fillStyle = '#0c4a2e';
-    cg.fillRect(0, 0, cw, ch);
-
-    // Top Egyptian tricolor band
-    const bandH = Math.round(ch * 0.17);
-    const stripeH = Math.round(bandH / 3);
-    cg.fillStyle = '#ce1126';
-    cg.fillRect(0, 0, cw, stripeH);
-    cg.fillStyle = '#ffffff';
-    cg.fillRect(0, stripeH, cw, stripeH);
-    cg.fillStyle = '#111827';
-    cg.fillRect(0, stripeH * 2, cw, bandH - stripeH * 2);
-    // Gold eagle crest dot in center white band
-    cg.fillStyle = '#d4af37';
-    cg.beginPath();
-    cg.arc(cw / 2, stripeH * 1.5, Math.max(5, stripeH * 0.36), 0, Math.PI * 2);
-    cg.fill();
-
-    // Gold official border
-    cg.strokeStyle = '#e5b842';
-    cg.lineWidth = 8;
-    cg.strokeRect(4, bandH + 4, cw - 8, ch - bandH - 8);
-
-    cg.textAlign = 'center';
-    cg.textBaseline = 'middle';
-    try {
-      cg.direction = 'rtl';
-    } catch {
-      // ignore
-    }
-    const bodyY = bandH + (ch - bandH) * 0.42;
-    cg.fillStyle = '#ffd858';
-    cg.font = `900 ${Math.round(ch * 0.26)}px ${FONT}`;
-    cg.fillText(headline, cw / 2, bodyY);
-
-    cg.fillStyle = '#ffffff';
-    cg.font = `700 ${Math.round(ch * 0.16)}px ${FONT}`;
-    cg.fillText(subline, cw / 2, bandH + (ch - bandH) * 0.77);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-    const faceMat = new THREE.MeshBasicMaterial({ map: tex });
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), faceMat);
-    front.position.set(0, clearH + h / 2, 0.2);
-    g.add(front);
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), faceMat);
-    back.position.set(0, clearH + h / 2, -0.2);
-    back.rotation.y = Math.PI;
-    g.add(back);
-
-    const c = Math.cos(ry);
-    const s = Math.sin(ry);
-    addObs(x + -px * c, z - -px * s, 0.85, 0.85);
-    addObs(x + px * c, z - px * s, 0.85, 0.85);
+    addObs(x + -px * c, z - -px * s, 0.5, 0.5);
+    addObs(x + px * c, z - px * s, 0.5, 0.5);
   }
 
   function namedHouse(
@@ -1918,18 +1607,12 @@ export function createWorldManager(scene: THREE.Scene) {
     neck: new THREE.CylinderGeometry(0.065, 0.075, 0.1, 8),
     head: new THREE.SphereGeometry(0.155, 12, 10),
     hair: new THREE.SphereGeometry(0.163, 12, 7, 0, Math.PI * 2, 0, Math.PI * 0.56),
-    beard: new THREE.CylinderGeometry(0.156, 0.125, 0.135, 10, 1, false, -Math.PI * 0.44, Math.PI * 0.88),
-    chinBeard: new THREE.BoxGeometry(0.13, 0.055, 0.075),
     hijab: new THREE.CylinderGeometry(0.165, 0.21, 0.32, 10),
     leg: new THREE.CylinderGeometry(0.075, 0.065, 0.66, 8),
-    shoe: new THREE.BoxGeometry(0.145, 0.095, 0.235),
+    shoe: new THREE.BoxGeometry(0.14, 0.09, 0.23),
     arm: new THREE.CylinderGeometry(0.058, 0.048, 0.48, 8),
     hand: new THREE.SphereGeometry(0.055, 8, 6),
     eye: new THREE.SphereGeometry(0.022, 6, 4),
-    zipper: new THREE.BoxGeometry(0.032, 0.56, 0.03),
-    chestBand: new THREE.BoxGeometry(0.36, 0.055, 0.39),
-    armStripe: new THREE.BoxGeometry(0.024, 0.44, 0.045),
-    legStripe: new THREE.BoxGeometry(0.024, 0.62, 0.045),
     bag: new THREE.BoxGeometry(0.22, 0.26, 0.14),
     hoePole: new THREE.CylinderGeometry(0.025, 0.025, 1.15, 6),
     hoeBlade: new THREE.BoxGeometry(0.24, 0.16, 0.04),
@@ -1943,9 +1626,6 @@ export function createWorldManager(scene: THREE.Scene) {
       robeColor?: number;
       headColor?: number;
       skinColor?: number;
-      shoeColor?: number;
-      tracksuit?: boolean;
-      beard?: boolean;
       bag?: boolean;
       hoe?: boolean;
       shadow?: boolean;
@@ -1955,33 +1635,36 @@ export function createWorldManager(scene: THREE.Scene) {
     const body = new THREE.Group();
     root.add(body);
 
-    const isGalabiya = rng() < (opts?.galabiyaP ?? 0.42);
-    const isHijab = !isGalabiya && rng() < (opts?.hijabP ?? 0.26);
-    const isTracksuit = !isGalabiya && !isHijab && (opts?.tracksuit || rng() < 0.38);
-    const hasBeard = !isHijab && (opts?.beard || (!isGalabiya && rng() < 0.45));
-
-    const robes = [0xf5efe0, 0x3b5998, 0x7a5a3a, 0x124734, 0x8e3b46, 0x4b5563, 0xd4a373, 0x1f3a5c, 0x2a4d69];
-    const trackColors = [0x124734, 0x182b49, 0x262930, 0x5c1d24, 0x1a4d3a];
-    const skins = [0xe0ac82, 0xc68a5e, 0xa9714a, 0xefc7a0];
+    const isGalabiya = rng() < (opts?.galabiyaP ?? 0.45);
+    const isHijab = !isGalabiya && rng() < (opts?.hijabP ?? 0.28);
+    // Wider, more lifelike palettes: light/dark galabiyas, colourful shirts, varied pants & headwear
+    const galabiyaCols = [0xf5efe0, 0xe9dfc6, 0xd9c9a6, 0xf2efe7, 0x3b5998, 0x2f7f5f, 0x7a5a3a, 0x8e3b46, 0x2a4d69, 0x5b3b6f, 0x4b5563, 0xb0b7bd];
+    const shirtCols = [0x3b5998, 0x2563eb, 0xc0392b, 0x2f7f5f, 0x8e3b46, 0xd4a373, 0x6b7280, 0x0e7490, 0x7c3aed, 0xb45309, 0x1f2937, 0x0f766e];
+    const skins = [0xe0ac82, 0xc68a5e, 0xa9714a, 0xefc7a0, 0xb87f52, 0xd79b6a];
+    const pantsCols = [0x25303d, 0x4a3f35, 0x1f2430, 0x5b4636, 0x2b3a4a, 0x3a3a3a];
+    const shoeCols = [0x1f2226, 0x2b2118, 0x3d2f22, 0x15171a];
+    const hijabCols = [0x8c2f39, 0xf3f4f6, 0x1e40af, 0x166534, 0x6b21a8, 0xbe185d, 0x0e7490, 0x4b5563, 0xd97706];
+    const capCols = [0xfafafa, 0xd8cdb8, 0x1e1e1e, 0xe2e8f0, 0x334155];
     const clothCol =
       opts?.robeColor ??
-      (isTracksuit ? trackColors[Math.floor(rng() * trackColors.length)] : robes[Math.floor(rng() * robes.length)]);
+      (isGalabiya ? galabiyaCols : shirtCols)[Math.floor(rng() * (isGalabiya ? galabiyaCols.length : shirtCols.length))];
     const skinCol = opts?.skinColor ?? skins[Math.floor(rng() * skins.length)];
     const shirtMat = mat(clothCol);
     const skinMat = mat(skinCol);
-    const pantsMat = mat(isTracksuit ? clothCol : rng() < 0.5 ? 0x25303d : 0x4a3f35);
-    const shoeMat = mat(opts?.shoeColor ?? (isTracksuit ? 0xf3f5f7 : 0x1f2226));
-    const stripeMat = mat(0xf4f6f8, { roughness: 0.45 });
+    const pantsMat = mat(pantsCols[Math.floor(rng() * pantsCols.length)]);
+    const shoeMat = mat(shoeCols[Math.floor(rng() * shoeCols.length)]);
     const headCoverMat = mat(
       opts?.headColor ??
         (isHijab
-          ? [0x8c2f39, 0xf3f4f6, 0x1e40af, 0x166534, 0x6b21a8][Math.floor(rng() * 5)]
+          ? hijabCols[Math.floor(rng() * hijabCols.length)]
           : isGalabiya
-            ? [0xfafafa, 0xd8cdb8, 0x1e1e1e][Math.floor(rng() * 3)]
-            : 0x191410)
+            ? capCols[Math.floor(rng() * capCols.length)]
+            : 0x1b1612)
     );
     const eyeMat = mat(0x151515);
-    const beardMat = mat(0x181310);
+
+    // Natural body-size variation so the village crowd never looks cloned
+    body.scale.set(0.94 + rng() * 0.12, 0.95 + rng() * 0.13, 0.94 + rng() * 0.12);
 
     if (isGalabiya) {
       const robe = new THREE.Mesh(personGeo.galabiya, shirtMat);
@@ -1993,14 +1676,6 @@ export function createWorldManager(scene: THREE.Scene) {
       torso.position.y = 1.04;
       if (opts?.shadow) torso.castShadow = true;
       body.add(torso);
-      if (isTracksuit) {
-        const band = new THREE.Mesh(personGeo.chestBand, stripeMat);
-        band.position.set(0, 1.24, 0.02);
-        body.add(band);
-        const zip = new THREE.Mesh(personGeo.zipper, stripeMat);
-        zip.position.set(0, 1.04, 0.22);
-        body.add(zip);
-      }
     }
 
     const neck = new THREE.Mesh(personGeo.neck, skinMat);
@@ -2026,13 +1701,6 @@ export function createWorldManager(scene: THREE.Scene) {
       const hair = new THREE.Mesh(personGeo.hair, headCoverMat);
       hair.position.y = 1.56;
       body.add(hair);
-      if (hasBeard) {
-        const beard = new THREE.Mesh(personGeo.beard, beardMat);
-        beard.position.set(0, 1.47, 0.008);
-        const chin = new THREE.Mesh(personGeo.chinBeard, beardMat);
-        chin.position.set(0, 1.43, 0.115);
-        body.add(beard, chin);
-      }
     }
 
     const legs: THREE.Group[] = [];
@@ -2045,11 +1713,6 @@ export function createWorldManager(scene: THREE.Scene) {
       const sm = new THREE.Mesh(personGeo.shoe, shoeMat);
       sm.position.set(0, -0.68, 0.035);
       leg.add(lm, sm);
-      if (isTracksuit) {
-        const ls = new THREE.Mesh(personGeo.legStripe, stripeMat);
-        ls.position.set(side * 0.068, -0.33, 0);
-        leg.add(ls);
-      }
       body.add(leg);
       legs.push(leg);
 
@@ -2060,11 +1723,6 @@ export function createWorldManager(scene: THREE.Scene) {
       const hm = new THREE.Mesh(personGeo.hand, skinMat);
       hm.position.y = -0.46;
       arm.add(am, hm);
-      if (isTracksuit) {
-        const as = new THREE.Mesh(personGeo.armStripe, stripeMat);
-        as.position.set(side * 0.048, -0.22, 0);
-        arm.add(as);
-      }
 
       if (opts?.bag && side === 1) {
         const bag = new THREE.Mesh(
@@ -2665,68 +2323,12 @@ export function createWorldManager(scene: THREE.Scene) {
       box(3.2, 0.65, 0.12, benchWood, x, 0.97, z + 0.3);
       [-1.2, 1.2].forEach((dx) => box(0.12, 0.6, 0.5, benchSteel, x + dx, 0.3, z));
       addObs(x, z, 3.2, 0.7);
-      // Instanced seated villagers chatting and drinking tea on sidewalk bench
-      [-0.68, 0.68].forEach((dx, idx) => {
-        if (residentSpots.length >= 460) return;
-        const sh = R() < 0.5 ? 0x124734 : 0x3b5998;
-        residentSpots.push({
-          x: x + dx,
-          y: 0.16,
-          z,
-          yaw: Math.PI + (idx === 0 ? 0.25 : -0.25),
-          pose: 'sit',
-          hasChair: false,
-          hasTable: idx === 0,
-          hasTea: true,
-          isTracksuit: sh === 0x124734,
-          shirtHex: sh,
-          pantsHex: sh === 0x124734 ? sh : 0x25303d,
-          skinHex: 0xc68a5e,
-          hairHex: 0x191410,
-          chairHex: 0x7c512f,
-          phase: R() * Math.PI * 2,
-          talkSpeed: 1.7 + R(),
-        });
-      });
+      const seated = new THREE.Group();
+      seated.position.set(x, 0.62, z);
+      seated.rotation.y = Math.PI;
+      vehicleBuilder.addDriver(seated, 0, 0, 0, 1.2);
+      scene.add(seated);
     };
-
-    // Street-side Baladi Cafe seating clusters ("مقاهي بلدية") along village sidewalks & plazas
-    [
-      { cx: 140, cz: -20.5, yaw: 0 },
-      { cx: -35, cz: 134.5, yaw: Math.PI },
-      { cx: -248, cz: 13.8, yaw: Math.PI },
-      { cx: 78, cz: 13.8, yaw: Math.PI },
-      { cx: -102, cz: 46, yaw: Math.PI / 2 },
-    ].forEach((cafe) => {
-      if (!freeObs(cafe.cx, cafe.cz, 2.2) || roadHit(cafe.cx, cafe.cz, 1.8)) return;
-      const cc = Math.cos(cafe.yaw);
-      const ss = Math.sin(cafe.yaw);
-      [-1.05, 1.05].forEach((lx, idx) => {
-        if (residentSpots.length >= 460) return;
-        const rx = cafe.cx + lx * cc;
-        const rz = cafe.cz - lx * ss;
-        const sh = idx === 0 ? 0x124734 : rpick([0x182b49, 0x7a5a3a, 0xf2ece0, 0x3b5998]);
-        residentSpots.push({
-          x: rx,
-          y: 0.04,
-          z: rz,
-          yaw: cafe.yaw + (lx > 0 ? -Math.PI / 2.2 : Math.PI / 2.2),
-          pose: 'sit',
-          hasChair: true,
-          hasTable: idx === 0,
-          hasTea: true,
-          isTracksuit: sh === 0x124734 || sh === 0x182b49,
-          shirtHex: sh,
-          pantsHex: sh === 0x124734 || sh === 0x182b49 ? sh : 0x25303d,
-          skinHex: rpick([0xe0ac82, 0xc68a5e, 0xa9714a]),
-          hairHex: 0x191410,
-          chairHex: 0x7c512f,
-          phase: R() * Math.PI * 2,
-          talkSpeed: 1.6 + R() * 1.1,
-        });
-      });
-      addObs(cafe.cx, cafe.cz, 2.6, 1.2);
-    });
 
     // Cemeteries placed first so neighborhood house loops never overlap their walls/plots
     [
@@ -2751,8 +2353,8 @@ export function createWorldManager(scene: THREE.Scene) {
 
     // 1. Dense continuous residential houses & shops along the entire West & East Main Road + cross streets (z=56 & z=-66)!
     const mainCorridors: Array<[number, number]> = [
-      [-1660, -245],
-      [220, 1660],
+      [-1140, -245],
+      [220, 1140],
     ];
     mainCorridors.forEach(([startX, endX]) => {
       // South side front ribbon (facing main road) + second & third rows flanking z=56!
@@ -2764,13 +2366,9 @@ export function createWorldManager(scene: THREE.Scene) {
           placeBuilding(cx, 18 + d / 2, w, d, 'N', { shopP: 0.45 });
           // Row facing z=56 North side
           placeBuilding(cx + rr(-1.5, 1.5), 44, rr(10, 14), 10, 'S', { shopP: 0.25 });
-          // Row facing z=56 South side (deep houses in front of alleys & orchards)
-          if (R() < 0.86) {
-            placeBuilding(cx + rr(-1.5, 1.5), 69, rr(10, 14), 11, 'N', { shopP: 0.22 });
-          }
-          // Cozy alley-facing homes flanking z=112
-          if (Math.abs(cx) > 250 && R() < 0.72) {
-            placeBuilding(cx + rr(-1.5, 1.5), 98, rr(10, 13), 10, 'S', { shopP: 0.18 });
+          // Row facing z=56 South side (deep houses in front of orchards)
+          if (R() < 0.85) {
+            placeBuilding(cx + rr(-1.5, 1.5), 69, rr(10, 14), 11, 'N', { shopP: 0.2 });
           }
         }
         if (R() < 0.25) bench(cx + w / 2 + 2, 11.5);
@@ -2783,55 +2381,35 @@ export function createWorldManager(scene: THREE.Scene) {
         const cx = x + w / 2;
         placeBuilding(cx, -27 - d / 2, w, d, 'S', { shopP: 0.34 });
         placeBuilding(cx + rr(-1.5, 1.5), -54, rr(10, 14), 10, 'N', { shopP: 0.2 });
-        if (R() < 0.84) {
-          placeBuilding(cx + rr(-1.5, 1.5), -79, rr(10, 14), 11, 'S', { shopP: 0.18 });
-        }
-        if (Math.abs(cx) > 250 && R() < 0.72) {
-          placeBuilding(cx + rr(-1.5, 1.5), -110, rr(10, 13), 10, 'S', { shopP: 0.16 });
+        if (R() < 0.82) {
+          placeBuilding(cx + rr(-1.5, 1.5), -79, rr(10, 14), 11, 'S', { shopP: 0.16 });
         }
         x += w + rr(2.5, 6);
       }
     });
 
-    // 2. Bustling neighborhoods along extended West & East side avenues (front & back of houses!)
-    const outerSideXs = [-1450, -1100, -960, -780, -550, -420, 420, 550, 780, 960, 1100, 1450];
-    outerSideXs.forEach((x) => {
-      for (let z = 28; z < 350; z += 19) {
-        if (
-          Math.abs(z - 56) < 12 ||
-          Math.abs(z - 112) < 11 ||
-          Math.abs(z - 140) < 13 ||
-          Math.abs(z - 165) < 13 ||
-          Math.abs(z - 200) < 12 ||
-          Math.abs(z - 260) < 14 ||
-          Math.abs(z - BAHR_Z) < 16
-        )
-          continue;
+    // 2. Bustling neighborhoods along West & East side roads (front & back of houses!)
+    [-780, -550, -420, 420, 550, 780].forEach((x) => {
+      for (let z = 28; z < 246; z += 19) {
+        if (Math.abs(z - 56) < 12 || Math.abs(z - 140) < 13 || Math.abs(z - 165) < 13 || Math.abs(z - 200) < 12) continue;
         [-1, 1].forEach((side) => {
           const w = rr(11, 15);
           const d = rr(10, 13);
           placeBuilding(x + side * (11 + w / 2), z, w, d, side > 0 ? 'W' : 'E', { shopP: 0.3 });
-          if (R() < 0.68) {
+          if (R() < 0.72) {
             placeBuilding(x + side * (30 + w / 2), z + rr(-2, 2), rr(11, 14), rr(10, 13), side > 0 ? 'E' : 'W', {
               shopP: 0.15,
             });
           }
         });
       }
-      for (let z = -34; z > -330; z -= 19) {
-        if (
-          Math.abs(z + 66) < 12 ||
-          Math.abs(z + 126) < 11 ||
-          Math.abs(z - RAIL_Z) < 16 ||
-          Math.abs(z + 205) < 12 ||
-          Math.abs(z + 260) < 14
-        )
-          continue;
+      for (let z = -34; z > -246; z -= 19) {
+        if (Math.abs(z + 66) < 12 || Math.abs(z - RAIL_Z) < 16 || Math.abs(z + 205) < 12) continue;
         [-1, 1].forEach((side) => {
           const w = rr(11, 15);
           const d = rr(10, 13);
           placeBuilding(x + side * (11 + w / 2), z, w, d, side > 0 ? 'W' : 'E', { shopP: 0.28 });
-          if (R() < 0.64) {
+          if (R() < 0.65) {
             placeBuilding(x + side * (30 + w / 2), z + rr(-2, 2), rr(10, 14), rr(10, 12), side > 0 ? 'E' : 'W', {
               shopP: 0.12,
             });
@@ -2840,10 +2418,9 @@ export function createWorldManager(scene: THREE.Scene) {
       }
     });
 
-    // 3. Dense houses lining BOTH sides of z=140, z=200, z=260, z=365, z=-205, z=-260, z=-345!
-    const allNsCrossX = [-1450, -1100, -960, -780, -660, -550, -420, -152, -90, 20, 110, 310, 420, 550, 660, 780, 960, 1100, 1450];
-    for (let x = -1420; x < 1420; x += 21) {
-      if (allNsCrossX.some((rx) => Math.abs(x - rx) < 16)) continue;
+    // 3. Dense houses lining BOTH sides of z=140, z=200, z=260, z=-205, z=-260!
+    for (let x = -760; x < 760; x += 21) {
+      if ([-780, -550, -420, -152, -90, 20, 110, 420, 550, 780].some((rx) => Math.abs(x - rx) < 16)) continue;
       if (Math.abs(x) > 220 && R() < 0.78) {
         placeBuilding(x, 126, rr(10, 14), 10, 'S', { shopP: 0.24 });
         placeBuilding(x + 3, 152, rr(10, 14), 9, 'N', { shopP: 0.2 });
@@ -2851,22 +2428,14 @@ export function createWorldManager(scene: THREE.Scene) {
       placeBuilding(x, 184, rr(11, 14), 11, 'S', { shopP: 0.22 });
       placeBuilding(x + 3, 217, rr(11, 14), 11, 'N', { shopP: 0.2 });
       placeBuilding(x, 243, rr(11, 14), 10, 'S', { shopP: 0.25 });
-      placeBuilding(x + 4, 276, rr(12, 15), 10, 'N', { shopP: 0.22 });
-      if (R() < 0.65) {
-        placeBuilding(x, 349, rr(11, 14), 10, 'S', { shopP: 0.2 });
-        placeBuilding(x + 3, 381, rr(11, 14), 10, 'N', { shopP: 0.16 });
-      }
+      placeBuilding(x + 4, 279, rr(12, 15), 11, 'N', { shopP: 0.22 });
     }
-    for (let x = -1420; x < 1420; x += 22) {
-      if ([...allNsCrossX, 164].some((rx) => Math.abs(x - rx) < 16)) continue;
+    for (let x = -760; x < 760; x += 22) {
+      if ([-780, -550, -420, -152, -90, 20, 110, 164, 420, 550, 780].some((rx) => Math.abs(x - rx) < 16)) continue;
       placeBuilding(x, -184, rr(11, 14), 10, 'S', { shopP: 0.22 });
       placeBuilding(x + 3, -222, rr(11, 14), 10, 'N', { shopP: 0.18 });
       placeBuilding(x, -242, rr(11, 14), 10, 'N', { shopP: 0.22 });
       placeBuilding(x + 4, -279, rr(12, 15), 11, 'S', { shopP: 0.2 });
-      if (R() < 0.65) {
-        placeBuilding(x, -329, rr(11, 14), 10, 'S', { shopP: 0.18 });
-        placeBuilding(x + 3, -361, rr(11, 14), 10, 'N', { shopP: 0.14 });
-      }
     }
 
     // Also fill central north blocks (x=-195..0 north of canal along شارع كوبري العمدة & الوحدة)
@@ -2877,15 +2446,11 @@ export function createWorldManager(scene: THREE.Scene) {
       });
     }
 
-    // Neighborhood street arch banners bearing "السماعنة"
-    signBoard(-1450, 14, 0, ['بوابة السماعنة الغربية', 'قرية السماعنة'], 8.2, 1.9, '#14532d', '#ffd54a');
-    signBoard(-1100, 14, 0, ['حي الفلاحين — السماعنة'], 7.8, 1.8, '#1f6fb5', '#ffffff');
-    signBoard(-152, 12, 0, ['شارع كوبري العمدة', 'السماعنة'], 7.6, 1.8, '#14532d', '#ffd54a');
-    signBoard(-550, 14, 0, ['حي سوق الجبانة', 'السماعنة'], 7.6, 1.8, '#1f6fb5', '#ffffff');
-    signBoard(550, -14, Math.PI, ['حي شرق السماعنة'], 7.6, 1.8, '#1f6fb5', '#ffffff');
-    signBoard(420, 14, 0, ['شارع أبو شبانة — السماعنة'], 7.8, 1.8, '#28485a', '#ffd54a');
-    signBoard(1100, 14, 0, ['عزبة النخيل — السماعنة'], 7.8, 1.8, '#14532d', '#ffd54a');
-    signBoard(1450, -14, Math.PI, ['بوابة السماعنة الشرقية', 'طريق فاقوس'], 8.2, 1.9, '#1f6fb5', '#ffffff');
+    // Neighborhood street-name boards on the main-highway SIDEWALK, clear of all driving lanes
+    signBoard(-141, 10.4, Math.PI, ['شارع كوبري العمدة', 'السماعنة'], 6.6, 1.7, '#14532d', '#ffd54a');
+    signBoard(-539, 10.4, Math.PI, ['حي سوق الجبانة', 'السماعنة'], 6.6, 1.7, '#1f6fb5', '#ffffff');
+    signBoard(561, -10.0, 0, ['حي شرق السماعنة', 'السماعنة'], 6.6, 1.7, '#1f6fb5', '#ffffff');
+    signBoard(431, 10.4, Math.PI, ['شارع أبو شبانة — السماعنة'], 6.8, 1.7, '#28485a', '#ffd54a');
 
     // Authentic Egyptian Pigeon Towers beside countryside estates
     [
@@ -2897,10 +2462,6 @@ export function createWorldManager(scene: THREE.Scene) {
       [640, 92],
       [-850, 105],
       [860, -95],
-      [-1180, 175],
-      [1180, -175],
-      [-1360, -98],
-      [1360, 98],
     ].forEach(([px, pz]) => buildPigeonTower(px, pz));
   }
 
@@ -3059,6 +2620,325 @@ export function createWorldManager(scene: THREE.Scene) {
     }
   }
 
+  /* =====================================================================
+     بحر السماعنة — Large seaside tourist area: a wide animated blue sea,
+     a long golden sand beach, the corniche promenade, colourful umbrellas
+     with loungers & side tables, a big glowing entrance sign, and visitors.
+     ===================================================================== */
+  function buildBeach() {
+    const brng = mulberry32(770021);
+
+    // ---- Sea: wide blue animated water with light rolling waves & reflections ----
+    const seaMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1a7ad0,
+      roughness: 0.08,
+      metalness: 0.32,
+      clearcoat: 0.95,
+      clearcoatRoughness: 0.05,
+      envMapIntensity: 1.7,
+    });
+    seaMat.onBeforeCompile = (shader) => {
+      shader.uniforms.waterTime = windTime;
+      shader.vertexShader =
+        'uniform float waterTime;\n' +
+        shader.vertexShader
+          .replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+      transformed.z += sin(position.x * 0.16 + waterTime * 1.1) * 0.13 + sin(position.y * 0.5 + position.x * 0.05 - waterTime * 1.7) * 0.075;`
+          )
+          .replace(
+            '#include <beginnormal_vertex>',
+            `#include <beginnormal_vertex>
+      objectNormal = normalize(vec3(-0.021*cos(position.x*0.16+waterTime*1.1), -0.038*cos(position.y*0.5+position.x*0.05-waterTime*1.7), 1.0));`
+          );
+    };
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(MAIN_ROAD_LENGTH, BEACH_SEA_D, 420, 20), seaMat);
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.set(0, 0.032, BEACH_SEA_Z);
+    sea.receiveShadow = true;
+    scene.add(sea);
+    // Foam line where the water meets the golden sand
+    plane(
+      MAIN_ROAD_LENGTH,
+      1.1,
+      new THREE.MeshBasicMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.55 }),
+      0,
+      0.036,
+      BEACH_WATER_EDGE - 0.6
+    );
+    plane(
+      MAIN_ROAD_LENGTH,
+      0.5,
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32 }),
+      0,
+      0.037,
+      BEACH_WATER_EDGE + 0.9
+    );
+
+    // ---- Long golden sand beach + damp strip at the waterline ----
+    const sandTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#e7cf9c';
+      g.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 2400; i++) {
+        g.fillStyle = brng() < 0.5 ? 'rgba(211,186,136,0.5)' : 'rgba(247,233,193,0.45)';
+        g.fillRect(brng() * 128, brng() * 128, 1 + brng() * 2, 1 + brng() * 2);
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(180, 5);
+      t.anisotropy = 8;
+      return t;
+    })();
+    plane(
+      MAIN_ROAD_LENGTH,
+      21,
+      new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.97, metalness: 0.02 }),
+      0,
+      0.021,
+      BEACH_SAND_Z
+    );
+    plane(MAIN_ROAD_LENGTH, 4.4, mat(0xcdb076, { roughness: 0.99 }), 0, 0.026, 357.8);
+
+    // ---- Corniche promenade ("ممشى الكورنيش") between the road and the sand ----
+    const pavTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#c3b49a';
+      g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = 'rgba(90,78,58,0.25)';
+      g.lineWidth = 2;
+      for (let i = 0; i <= 128; i += 32) {
+        g.beginPath();
+        g.moveTo(i, 0);
+        g.lineTo(i, 128);
+        g.stroke();
+        g.beginPath();
+        g.moveTo(0, i);
+        g.lineTo(128, i);
+        g.stroke();
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(400, 2);
+      t.anisotropy = 8;
+      return t;
+    })();
+    plane(MAIN_ROAD_LENGTH, 8, new THREE.MeshStandardMaterial({ map: pavTex, roughness: 0.9 }), 0, 0.05, BEACH_PROM_Z + 17);
+    box(MAIN_ROAD_LENGTH, 0.3, 0.5, mat(0xd8d2c4, { roughness: 0.85 }), 0, 0.15, BEACH_PROM_Z + 21.1);
+
+    // ---- White corniche balustrade (open at the wide beach entrances) ----
+    const entries = [-600, -300, 0, 300, 600];
+    const postPos: number[] = [];
+    for (let x = -MAIN_ROAD_END + 6; x <= MAIN_ROAD_END - 6; x += 4) {
+      if (entries.some((e) => Math.abs(x - e) < 7)) continue;
+      postPos.push(x);
+    }
+    if (postPos.length) {
+      const postMat = mat(0xf1efe6, { roughness: 0.82 });
+      const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 1.05, 0.34), postMat, postPos.length);
+      const rail = new THREE.InstancedMesh(new THREE.BoxGeometry(3.7, 0.16, 0.26), postMat, postPos.length);
+      const M = new THREE.Object3D();
+      postPos.forEach((x, i) => {
+        M.position.set(x, 0.52, BEACH_PROM_Z + 22.2);
+        M.rotation.set(0, 0, 0);
+        M.updateMatrix();
+        posts.setMatrixAt(i, M.matrix);
+        M.position.set(x, 1.0, BEACH_PROM_Z + 22.2);
+        M.updateMatrix();
+        rail.setMatrixAt(i, M.matrix);
+      });
+      posts.computeBoundingSphere();
+      rail.computeBoundingSphere();
+      posts.receiveShadow = rail.receiveShadow = true;
+      scene.add(posts, rail);
+    }
+
+    // ---- Colourful umbrellas + loungers + side tables on the beach ----
+    const umbrellaCols = [0xef4444, 0xf59e0b, 0x10b981, 0x3b82f6, 0x8b5cf6, 0xec4899, 0x14b8a6, 0xf97316];
+    const N = BEACH_CHAIRS.length;
+    const poleM = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.06, 0.06, 2.7, 6),
+      mat(0x8b8f96, { metalness: 0.5, roughness: 0.4 }),
+      N
+    );
+    const canopy = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(2.5, 0.95, 10),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72 }),
+      N
+    );
+    const seat = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.13, 1.9), mat(0xf3f4f6), N);
+    const seatFrame = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.68, 0.34, 1.6),
+      mat(0x9aa0a6, { metalness: 0.4, roughness: 0.5 }),
+      N
+    );
+    const back = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.12, 0.8), mat(0xf3f4f6), N);
+    const tableTop = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.42, 0.07, 10), mat(0xe8d9b5), N);
+    const tableLeg = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.6, 6), mat(0x7c7f85), N);
+    const T = new THREE.Object3D();
+    const icolor = new THREE.Color();
+    BEACH_CHAIRS.forEach((c, i) => {
+      T.position.set(c.x, 1.35, c.z);
+      T.rotation.set(0, 0, 0);
+      T.updateMatrix();
+      poleM.setMatrixAt(i, T.matrix);
+      T.position.set(c.x, 2.6, c.z);
+      T.updateMatrix();
+      canopy.setMatrixAt(i, T.matrix);
+      icolor.setHex(umbrellaCols[i % umbrellaCols.length]);
+      canopy.setColorAt(i, icolor);
+      T.position.set(c.x, 0.4, c.z);
+      T.updateMatrix();
+      seat.setMatrixAt(i, T.matrix);
+      T.position.set(c.x, 0.19, c.z);
+      T.updateMatrix();
+      seatFrame.setMatrixAt(i, T.matrix);
+      T.position.set(c.x, 0.6, c.z - 0.82);
+      T.rotation.set(-0.75, 0, 0);
+      T.updateMatrix();
+      back.setMatrixAt(i, T.matrix);
+      T.rotation.set(0, 0, 0);
+      T.position.set(c.x + 1.35, 0.6, c.z - 0.45);
+      T.updateMatrix();
+      tableTop.setMatrixAt(i, T.matrix);
+      T.position.set(c.x + 1.35, 0.3, c.z - 0.45);
+      T.updateMatrix();
+      tableLeg.setMatrixAt(i, T.matrix);
+    });
+    [poleM, canopy, seat, seatFrame, back, tableTop, tableLeg].forEach((m) => {
+      m.instanceMatrix.needsUpdate = true;
+      m.receiveShadow = true;
+      m.computeBoundingSphere();
+      scene.add(m);
+    });
+    if (canopy.instanceColor) canopy.instanceColor.needsUpdate = true;
+
+    // ---- Palm trees lining the corniche & the beach ----
+    const addBeachPalm = (x: number, z: number) => {
+      if (freeObs(x, z, 0.6) && !roadHit(x, z, 1.5) && !inMarketBounds(x, z, 2)) {
+        palmList.push({ x, z, h: brng() * 3.6 + 6.2, s: 0.85 + brng() * 0.35, r: brng() * 6.28 });
+        addObs(x, z, 0.9, 0.9);
+      }
+    };
+    for (let x = -MAIN_ROAD_END + 20; x <= MAIN_ROAD_END - 20; x += 26) addBeachPalm(x, BEACH_PROM_Z + 15.4);
+    for (let x = -280; x <= 320; x += 40) addBeachPalm(x, 341.5);
+
+    // ---- Big glowing "بحر السماعنة 🏖️" entrance sign ----
+    const buildBeachGate = (x: number) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0, BEACH_PROM_Z + 16.4);
+      g.rotation.y = Math.PI;
+      scene.add(g);
+      const steel = mat(0x123a63, { metalness: 0.4, roughness: 0.45 });
+      const GW = 24;
+      const GH = 6.2;
+      box(1.25, 15, 1.25, steel, -GW / 2, 7.5, 0, g, true);
+      box(1.25, 15, 1.25, steel, GW / 2, 7.5, 0, g, true);
+      box(GW + 3, 0.9, 1.5, steel, 0, 15.4, 0, g);
+      const panel = new THREE.Mesh(
+        new THREE.PlaneGeometry(GW, GH),
+        textMat(['بحر السماعنة 🏖️', 'شاطئ الكورنيش — السماعنة · الشرقية'], 1024, 266, '#0b4a8f', '#ffffff', '#ffd54a')
+      );
+      panel.position.set(0, 12.1, 0.66);
+      g.add(panel);
+      const backing = new THREE.Mesh(new THREE.PlaneGeometry(GW, GH), mat(0x0a3560));
+      backing.position.set(0, 12.1, 0.5);
+      backing.rotation.y = Math.PI;
+      g.add(backing);
+      const neon = new THREE.Mesh(new THREE.BoxGeometry(GW + 2.4, 0.4, 0.34), lampBulb);
+      neon.position.set(0, 15.25, 0.8);
+      g.add(neon);
+      const glow = new THREE.PointLight(0x7fd0ff, 1.5, 130, 2);
+      glow.position.set(x, 12, BEACH_PROM_Z + 14.5);
+      scene.add(glow);
+      addObs(x - GW / 2, BEACH_PROM_Z + 16.4, 1.9, 1.9);
+      addObs(x + GW / 2, BEACH_PROM_Z + 16.4, 1.9, 1.9);
+    };
+    buildBeachGate(20);
+    signBoard(-420, BEACH_PROM_Z + 13.6, Math.PI, ['بحر السماعنة 🏖️', 'شاطئ وممشى الكورنيش'], 9, 2.6, '#0b4a8f', '#ffffff');
+    signBoard(420, BEACH_PROM_Z + 13.6, Math.PI, ['بحر السماعنة 🏖️', 'شاطئ وممشى الكورنيش'], 9, 2.6, '#0b4a8f', '#ffffff');
+
+    // ---- Beach visitors: strolling the promenade & sand, gazing at the sea ----
+    const vrand = mulberry32(880042);
+    const pushVisitor = (mode: 'walk' | 'stand', ax: number, az: number, bx: number, bz: number) => {
+      const rig = makeRealisticPerson(vrand, { galabiyaP: 0.26, hijabP: 0.42, bag: false, shadow: false });
+      scene.add(rig.root);
+      rig.root.scale.setScalar(0.9 + vrand() * 0.2);
+      const t = vrand();
+      rig.root.position.set(ax + (bx - ax) * t, 0, az + (bz - az) * t);
+      rig.root.rotation.y = mode === 'walk' ? Math.atan2(bx - ax, bz - az) : 0;
+      beachVisitors.push({
+        ...rig,
+        mode,
+        ax,
+        az,
+        bx,
+        bz,
+        t,
+        dir: vrand() < 0.5 ? -1 : 1,
+        speed: 0.65 + vrand() * 0.6,
+        phase: vrand() * Math.PI * 2,
+      });
+    };
+    for (let x = -560; x <= 560; x += 96) {
+      pushVisitor('walk', x - 34, BEACH_PROM_Z + 16 + (vrand() - 0.5) * 3.4, x + 34, BEACH_PROM_Z + 16 + (vrand() - 0.5) * 3.4);
+    }
+    for (let x = -260; x <= 260; x += 88) {
+      pushVisitor('walk', x - 26, BEACH_SAND_Z + (vrand() - 0.5) * 6, x + 26, BEACH_SAND_Z + (vrand() - 0.5) * 6);
+    }
+    for (let x = -520; x <= 520; x += 118) pushVisitor('stand', x, 357.4, x, 357.6);
+  }
+
+  function updateBeachVisitors(dt: number, px?: number, pz?: number) {
+    for (let i = 0; i < beachVisitors.length; i++) {
+      const v = beachVisitors[i];
+      const walking = v.mode === 'walk';
+      const cx = walking ? v.ax + (v.bx - v.ax) * v.t : v.ax;
+      const cz = walking ? v.az + (v.bz - v.az) * v.t : v.az;
+      if (px !== undefined && pz !== undefined) {
+        const vis = Math.abs(cx - px) < 185 && Math.abs(cz - pz) < 185;
+        if (v.root.visible !== vis) v.root.visible = vis;
+        if (!vis) continue;
+      }
+      v.phase += dt * (walking ? 6.6 : 1.5);
+      if (walking) {
+        const dist = Math.hypot(v.bx - v.ax, v.bz - v.az) || 1;
+        v.t += (v.dir * v.speed * dt) / dist;
+        if (v.t >= 1) {
+          v.t = 1;
+          v.dir = -1;
+        } else if (v.t <= 0) {
+          v.t = 0;
+          v.dir = 1;
+        }
+        const x = v.ax + (v.bx - v.ax) * v.t;
+        const z = v.az + (v.bz - v.az) * v.t;
+        v.root.position.set(x, 0, z);
+        v.root.rotation.y = Math.atan2((v.bx - v.ax) * v.dir, (v.bz - v.az) * v.dir);
+        const st = Math.sin(v.phase);
+        v.body.position.y = Math.abs(st) * 0.03;
+        v.legs[0].rotation.x = st * 0.5;
+        v.legs[1].rotation.x = -st * 0.5;
+        v.arms[0].rotation.x = -st * 0.33;
+        v.arms[1].rotation.x = st * 0.33;
+      } else {
+        v.root.rotation.y = Math.sin(v.phase * 0.35) * 0.3;
+        v.body.position.y = Math.abs(Math.sin(v.phase)) * 0.012;
+        v.legs[0].rotation.x = 0;
+        v.legs[1].rotation.x = 0;
+        v.arms[0].rotation.x = -0.08 + Math.sin(v.phase * 0.7) * 0.06;
+        v.arms[1].rotation.x = -0.08 - Math.sin(v.phase * 0.7) * 0.06;
+      }
+    }
+  }
+
   function buildWorld() {
     // Rich textured Nile Delta grass & earth ground (never flat uniform color)
     const groundC = document.createElement('canvas');
@@ -3081,15 +2961,14 @@ export function createWorldManager(scene: THREE.Scene) {
     const groundTex = new THREE.CanvasTexture(groundC);
     groundTex.colorSpace = THREE.SRGBColorSpace;
     groundTex.wrapS = groundTex.wrapT = THREE.RepeatWrapping;
-    groundTex.repeat.set(470, 175);
+    groundTex.repeat.set(340, 210);
     groundTex.anisotropy = 8;
 
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(5600, 2046),
+      new THREE.PlaneGeometry(4000, 2400),
       new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.94, metalness: 0.02 })
     );
     ground.rotation.x = -Math.PI / 2;
-    ground.position.set(0, 0, -577);
     ground.receiveShadow = true;
     scene.add(ground);
     plane(400, 216, mat(0xb2a47a, { roughness: 0.94 }), -5, 0.006, 60);
@@ -3118,12 +2997,8 @@ export function createWorldManager(scene: THREE.Scene) {
       return t;
     });
     const cells: Array<Array<{ cx: number; cz: number; w: number; d: number; spin: number }>> = cropDefs.map(() => []);
-    const allNsRoadsForCrop = [
-      -1450, -1100, -960, -780, -660, -550, -420, -345, -285, -234, -152, -90, 20, 110, 164, 310, 420, 550, 660, 780,
-      960, 1100, 1450,
-    ];
-    for (let z0 = -510; z0 < 510; z0 += 28) {
-      for (let x0 = -1740; x0 < 1740; x0 += 38) {
+    for (let z0 = -410; z0 < 410; z0 += 28) {
+      for (let x0 = -1160; x0 < 1160; x0 += 38) {
         const w = rr(31, 36);
         const d = rr(22, 25);
         const cx = x0 + 19 + rr(-1.2, 1.2);
@@ -3131,25 +3006,21 @@ export function createWorldManager(scene: THREE.Scene) {
         const inVillage = cx + w / 2 > -215 && cx - w / 2 < 205 && cz + d / 2 > -55 && cz - d / 2 < 170;
         const onMain = cz + d / 2 > -14 && cz - d / 2 < 14;
         const nearExpRoad =
-          Math.abs(cz - 365) < 15 ||
-          Math.abs(cz + 345) < 15 ||
           Math.abs(cz - 260) < 16 ||
           Math.abs(cz + 260) < 16 ||
           Math.abs(cz - 200) < 13 ||
           Math.abs(cz + 205) < 13 ||
           Math.abs(cz - 140) < 13 ||
-          Math.abs(cz - 112) < 10 ||
-          Math.abs(cz + 126) < 10 ||
           (Math.abs(cx) > 220 && (Math.abs(cz - 56) < 13 || Math.abs(cz + 66) < 13)) ||
-          allNsRoadsForCrop.some((rx) => Math.abs(cx - rx) < 18);
+          [-780, -550, -420, -152, -90, 20, 110, 164, 420, 550, 780].some((rx) => Math.abs(cx - rx) < 18);
         if (
           inVillage ||
           onMain ||
           nearExpRoad ||
-          cz + d / 2 > 406 ||
           Math.abs(cz - RAIL_Z) < 14 ||
           Math.abs(cz + 16) < 15 ||
           Math.abs(cz - 165) < 12 ||
+          cz + d / 2 > 303 ||
           Math.abs(cz - BAHR_Z) < 22
         )
           continue;
@@ -3185,12 +3056,21 @@ export function createWorldManager(scene: THREE.Scene) {
     const asphaltCanvas = document.createElement('canvas');
     asphaltCanvas.width = asphaltCanvas.height = 256;
     const ag = asphaltCanvas.getContext('2d')!;
-    ag.fillStyle = '#33373b';
+    // Realistic dark-grey worn asphalt base with subtle faded patches
+    ag.fillStyle = '#2b2e32';
     ag.fillRect(0, 0, 256, 256);
     const grain = mulberry32(8731);
-    for (let i = 0; i < 8500; i++) {
-      ag.fillStyle = grain() < 0.5 ? 'rgba(235,235,235,.07)' : 'rgba(0,0,0,.1)';
-      ag.fillRect(grain() * 256, grain() * 256, 1.3, 1.3);
+    for (let i = 0; i < 26; i++) {
+      ag.fillStyle = grain() < 0.5 ? 'rgba(70,74,80,.16)' : 'rgba(16,17,19,.2)';
+      const px = grain() * 256;
+      const py = grain() * 256;
+      ag.beginPath();
+      ag.ellipse(px, py, 12 + grain() * 26, 8 + grain() * 18, grain() * Math.PI, 0, Math.PI * 2);
+      ag.fill();
+    }
+    for (let i = 0; i < 12000; i++) {
+      ag.fillStyle = grain() < 0.5 ? 'rgba(220,224,230,.09)' : 'rgba(0,0,0,.13)';
+      ag.fillRect(grain() * 256, grain() * 256, 1.2, 1.2);
     }
     const asphaltTexture = new THREE.CanvasTexture(asphaltCanvas);
     asphaltTexture.colorSpace = THREE.SRGBColorSpace;
@@ -3200,14 +3080,15 @@ export function createWorldManager(scene: THREE.Scene) {
     asphaltTexture.anisotropy = 8;
     const asph = new THREE.MeshStandardMaterial({
       map: asphaltTexture,
-      roughness: 0.68,
-      metalness: 0.08,
+      roughness: 0.58,
+      metalness: 0.12,
+      envMapIntensity: 0.55,
     });
-    asphaltMat = asph;
     const shoul = mat(0x9a8a64, { roughness: 0.94 });
     const sidewalkMat = mat(0xb6b0a2, { roughness: 0.88 });
-    const lineW = new THREE.MeshBasicMaterial({ color: 0xf1f5f9 });
-    const lineYellow = new THREE.MeshBasicMaterial({ color: 0xf5c518 });
+    // Crisp, clearly visible road markings: bright white lane lines + warm yellow centre line
+    const lineW = new THREE.MeshBasicMaterial({ color: 0xe6ecf4 });
+    const centerLineW = new THREE.MeshBasicMaterial({ color: 0xf5c542 });
 
     roads.forEach((r, i) => {
       const hor = r.z1 === r.z2;
@@ -3235,89 +3116,36 @@ export function createWorldManager(scene: THREE.Scene) {
       return out;
     }
 
-    const ALL_SOUTH_JUNCTIONS = [
-      ...SIDE_X,
-      -1450, -1100, -960, -780, -660, -550, -420, -345, -285, -152, 310, 420, 550, 660, 780, 960, 1100, 1450,
-    ];
-    // Continuous yellow edge lines along both sides of the main village highway
-    segs(-MAIN_ROAD_END, MAIN_ROAD_END, ALL_SOUTH_JUNCTIONS.map((s) => [s - 5.6, s + 5.6])).forEach((s) =>
-      plane(s[1] - s[0], 0.18, lineYellow, (s[0] + s[1]) / 2, 0.062, 8.6)
+    const ALL_SOUTH_JUNCTIONS = [...SIDE_X, -152, -285, -780, -550, -420, 420, 550, 780];
+    segs(-MAIN_ROAD_END, MAIN_ROAD_END, ALL_SOUTH_JUNCTIONS.map((s) => [s - 4.8, s + 4.8])).forEach((s) =>
+      plane(s[1] - s[0], 0.18, lineW, (s[0] + s[1]) / 2, 0.06, 8.6)
     );
-    segs(-MAIN_ROAD_END, MAIN_ROAD_END, BRIDGES.map((b) => [b.x - 5.6, b.x + 5.6])).forEach((s) =>
-      plane(s[1] - s[0], 0.18, lineYellow, (s[0] + s[1]) / 2, 0.062, -8.6)
+    segs(-MAIN_ROAD_END, MAIN_ROAD_END, BRIDGES.map((b) => [b.x - 4.8, b.x + 4.8])).forEach((s) =>
+      plane(s[1] - s[0], 0.18, lineW, (s[0] + s[1]) / 2, 0.06, -8.6)
     );
 
     const dashH: Array<[number, number]> = [];
     const dashV: Array<[number, number]> = [];
+    const dashCenter: Array<[number, number]> = [];
     for (let x = -MAIN_ROAD_END + 8; x < MAIN_ROAD_END - 8; x += 8) {
       if (ALL_SOUTH_JUNCTIONS.some((s) => Math.abs(x - s) < 7)) continue;
-      dashH.push([x, 0]);
+      dashCenter.push([x, 0]);
     }
+    for (let z = 16; z < 128; z += 8) {
+      SIDE_X.forEach((sx) => dashV.push([sx, z]));
+      dashV.push([-152, z]);
+    }
+    for (let z = -18; z > -171; z -= 8) if (Math.abs(z - RAIL_Z) > 5) dashV.push([20, z]);
+    for (let z = -18; z > -124; z -= 8) dashV.push([164, z]);
     for (let x = -MAIN_ROAD_END + 8; x < MAIN_ROAD_END - 8; x += 10) {
       if (ALL_SOUTH_JUNCTIONS.some((s) => Math.abs(x - s) < 8)) continue;
       dashH.push([x, 4.4]);
       dashH.push([x, -4.4]);
     }
 
-    // Add continuous yellow side edge lines & dashed white centerlines on ALL secondary & ring roads
-    roads.forEach((r, idx) => {
-      if (idx === 0) return; // Main highway handled above
-      const hor = r.z1 === r.z2;
-      const edgeOff = r.w * 0.5 - 0.36;
-      if (hor) {
-        const xLo = Math.min(r.x1, r.x2);
-        const xHi = Math.max(r.x1, r.x2);
-        const gaps: Array<[number, number]> = [];
-        roads.forEach((other) => {
-          if (other.x1 !== other.x2) {
-            const ozLo = Math.min(other.z1, other.z2);
-            const ozHi = Math.max(other.z1, other.z2);
-            if (r.z1 >= ozLo - 2 && r.z1 <= ozHi + 2 && other.x1 >= xLo - 1 && other.x1 <= xHi + 1) {
-              gaps.push([other.x1 - other.w * 0.5 - 0.8, other.x1 + other.w * 0.5 + 0.8]);
-            }
-          }
-        });
-        const edgeSegs = segs(xLo + 1.5, xHi - 1.5, gaps);
-        edgeSegs.forEach((s) => {
-          if (s[1] - s[0] > 1.2) {
-            plane(s[1] - s[0], 0.15, lineYellow, (s[0] + s[1]) / 2, 0.062 + idx * 0.002, r.z1 + edgeOff);
-            plane(s[1] - s[0], 0.15, lineYellow, (s[0] + s[1]) / 2, 0.062 + idx * 0.002, r.z1 - edgeOff);
-          }
-        });
-        for (let x = xLo + 6; x < xHi - 6; x += 8) {
-          if (gaps.some((g) => x >= g[0] - 1.5 && x <= g[1] + 1.5)) continue;
-          dashH.push([x, r.z1]);
-        }
-      } else {
-        const zLo = Math.min(r.z1, r.z2);
-        const zHi = Math.max(r.z1, r.z2);
-        const gaps: Array<[number, number]> = [[RAIL_Z - 5, RAIL_Z + 5]];
-        roads.forEach((other) => {
-          if (other.z1 !== other.z2) {
-            const oxLo = Math.min(other.x1, other.x2);
-            const oxHi = Math.max(other.x1, other.x2);
-            if (r.x1 >= oxLo - 2 && r.x1 <= oxHi + 2 && other.z1 >= zLo - 1 && other.z1 <= zHi + 1) {
-              gaps.push([other.z1 - other.w * 0.5 - 0.8, other.z1 + other.w * 0.5 + 0.8]);
-            }
-          }
-        });
-        const edgeSegs = segs(zLo + 1.5, zHi - 1.5, gaps);
-        edgeSegs.forEach((s) => {
-          if (s[1] - s[0] > 1.2) {
-            plane(0.15, s[1] - s[0], lineYellow, r.x1 + edgeOff, 0.062 + idx * 0.002, (s[0] + s[1]) / 2);
-            plane(0.15, s[1] - s[0], lineYellow, r.x1 - edgeOff, 0.062 + idx * 0.002, (s[0] + s[1]) / 2);
-          }
-        });
-        for (let z = zLo + 6; z < zHi - 6; z += 8) {
-          if (gaps.some((g) => z >= g[0] - 1.5 && z <= g[1] + 1.5)) continue;
-          dashV.push([r.x1, z]);
-        }
-      }
-    });
-
     const dh = new THREE.InstancedMesh(new THREE.BoxGeometry(3.4, 0.02, 0.2), lineW, dashH.length);
     dashH.forEach((p, i) => {
-      dm.position.set(p[0], 0.072, p[1]);
+      dm.position.set(p[0], 0.07, p[1]);
       dm.rotation.set(0, 0, 0);
       dm.updateMatrix();
       dh.setMatrixAt(i, dm.matrix);
@@ -3325,9 +3153,20 @@ export function createWorldManager(scene: THREE.Scene) {
     dh.computeBoundingSphere();
     scene.add(dh);
 
+    // Bold yellow centre line dividing the two directions of the main highway
+    const dc = new THREE.InstancedMesh(new THREE.BoxGeometry(3.6, 0.02, 0.26), centerLineW, dashCenter.length);
+    dashCenter.forEach((p, i) => {
+      dm.position.set(p[0], 0.076, p[1]);
+      dm.rotation.set(0, 0, 0);
+      dm.updateMatrix();
+      dc.setMatrixAt(i, dm.matrix);
+    });
+    dc.computeBoundingSphere();
+    scene.add(dc);
+
     const dv = new THREE.InstancedMesh(new THREE.BoxGeometry(0.2, 0.02, 3.4), lineW, dashV.length);
     dashV.forEach((p, i) => {
-      dm.position.set(p[0], 0.072, p[1]);
+      dm.position.set(p[0], 0.07, p[1]);
       dm.rotation.set(0, 0, 0);
       dm.updateMatrix();
       dv.setMatrixAt(i, dm.matrix);
@@ -3335,62 +3174,52 @@ export function createWorldManager(scene: THREE.Scene) {
     dv.computeBoundingSphere();
     scene.add(dv);
 
-    // Wide white pedestrian zebra crosswalks at major village intersections
-    const crosswalksEW: Array<[number, number]> = [];
-    const crosswalksNS: Array<[number, number]> = [];
-    const majorIntersections: Array<{ x: number; z: number; mainZ: boolean }> = [
-      ...[-1450, -1100, -960, -780, -550, -420, -152, -90, 20, 110, 420, 550, 780, 960, 1100, 1450].map((x) => ({
-        x,
-        z: 0,
-        mainZ: true,
-      })),
-      ...[-420, -152, 20, 110, 420, 960, 1100].map((x) => ({ x, z: 140, mainZ: false })),
-      { x: 20, z: -34, mainZ: false },
-      { x: 164, z: -34, mainZ: false },
-      { x: 20, z: -130, mainZ: false },
-      { x: 164, z: -130, mainZ: false },
-    ];
-    majorIntersections.forEach((ix) => {
-      const halfRoadZ = ix.mainZ ? 8.2 : 4.8;
-      const halfRoadX = 4.8;
-      // Stripes across East & West approaches (bars aligned along X)
-      for (const sideX of [-1, 1]) {
-        const cx = ix.x + sideX * (halfRoadX + 2.0);
-        for (let dz = -halfRoadZ + 1.0; dz <= halfRoadZ - 1.0; dz += 1.45) {
-          crosswalksEW.push([cx, ix.z + dz]);
-        }
+    // ---- موقف قبري الحطنة — parking lot beside كوبري الحصنة (شارع x=164) ----
+    {
+      const pcx = 194;
+      const pcz = 34;
+      const pw = 36;
+      const pd = 30;
+      plane(pw + 2.6, pd + 2.6, shoul, pcx, 0.031, pcz);
+      plane(pw, pd, asph, pcx, 0.053, pcz);
+      // Painted parking bays: two facing rows with a middle aisle
+      for (let i = 0; i <= 6; i++) {
+        const bx = pcx - pw / 2 + 2.4 + i * 5.4;
+        plane(0.2, 5.2, lineW, bx, 0.061, pcz - 10.4);
+        plane(0.2, 5.2, lineW, bx, 0.061, pcz + 10.4);
       }
-      // Stripes across North & South approaches (bars aligned along Z)
-      for (const sideZ of [-1, 1]) {
-        // Avoid painting over the canal on the North side of main road unless it's a bridge
-        if (ix.mainZ && sideZ < 0 && BRIDGES.every((b) => Math.abs(b.x - ix.x) > 4)) continue;
-        const cz = ix.z + sideZ * (halfRoadZ + 2.0);
-        for (let dx = -halfRoadX + 1.0; dx <= halfRoadX - 1.0; dx += 1.45) {
-          crosswalksNS.push([ix.x + dx, cz]);
-        }
-      }
-    });
-    if (crosswalksEW.length > 0) {
-      const zebraEW = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, 0.022, 0.58), lineW, crosswalksEW.length);
-      crosswalksEW.forEach((p, i) => {
-        dm.position.set(p[0], 0.072, p[1]);
-        dm.rotation.set(0, 0, 0);
-        dm.updateMatrix();
-        zebraEW.setMatrixAt(i, dm.matrix);
+      plane(pw - 4.8, 0.2, lineW, pcx, 0.061, pcz - 7.8);
+      plane(pw - 4.8, 0.2, lineW, pcx, 0.061, pcz + 7.8);
+      signBoard(
+        pcx - pw / 2 - 0.7,
+        pcz,
+        -Math.PI / 2,
+        ['موقف قبري الحطنة', 'انتظار ومواقف سيارات — كوبري الحصنة'],
+        12,
+        2.6,
+        '#0e2f52',
+        '#ffd54a'
+      );
+      const bayPool: VehicleType[] = ['taxi', 'mercedes', 'gclass', 'peugeot', 'micro', 'pickup', 'taxi', 'mercedes'];
+      const baySpots: Array<[number, number]> = [
+        [pcx - 11.4, pcz - 10.4],
+        [pcx - 6.0, pcz - 10.4],
+        [pcx - 0.6, pcz - 10.4],
+        [pcx + 4.8, pcz - 10.4],
+        [pcx - 8.7, pcz + 10.4],
+        [pcx - 3.3, pcz + 10.4],
+        [pcx + 2.1, pcz + 10.4],
+      ];
+      baySpots.forEach(([bx, bz], i) => {
+        const t = bayPool[i % bayPool.length];
+        const m = buildAnyNpcModel(t);
+        m.group.position.set(bx, 0, bz);
+        m.group.rotation.y = bz < pcz ? Math.PI : 0;
+        scene.add(m.group);
+        parked.push(m.group);
+        addObs(bx, bz, 2.2, t === 'micro' ? 5.4 : 4.6);
       });
-      zebraEW.computeBoundingSphere();
-      scene.add(zebraEW);
-    }
-    if (crosswalksNS.length > 0) {
-      const zebraNS = new THREE.InstancedMesh(new THREE.BoxGeometry(0.58, 0.022, 2.3), lineW, crosswalksNS.length);
-      crosswalksNS.forEach((p, i) => {
-        dm.position.set(p[0], 0.072, p[1]);
-        dm.rotation.set(0, 0, 0);
-        dm.updateMatrix();
-        zebraNS.setMatrixAt(i, dm.matrix);
-      });
-      zebraNS.computeBoundingSphere();
-      scene.add(zebraNS);
+      addObs(pcx, pcz, pw, pd);
     }
 
     // Canal + Bridges + Drain + Drain Bridges + Bahr El-Baqar (Vibrant Blue Rippling Water)
@@ -3425,41 +3254,25 @@ export function createWorldManager(scene: THREE.Scene) {
     scene.add(canal);
     plane(MAIN_ROAD_LENGTH, 1.6, mat(0x7a6a48, { roughness: 0.94 }), 0, 0.025, -12.2);
     plane(MAIN_ROAD_LENGTH, 1.6, mat(0x7a6a48, { roughness: 0.94 }), 0, 0.025, -19.8);
-    segs(
-      -MAIN_ROAD_END,
-      MAIN_ROAD_END,
-      BRIDGES.map((b) => {
-        const hw = b.x === 164 ? 6.4 : 4.3;
-        return [b.x - hw, b.x + hw] as [number, number];
-      })
-    ).forEach(([left, right]) => addObs((left + right) / 2, -16, right - left, 6));
+    segs(-MAIN_ROAD_END, MAIN_ROAD_END, BRIDGES.map((b) => [b.x - 4.3, b.x + 4.3])).forEach(([left, right]) =>
+      addObs((left + right) / 2, -16, right - left, 6)
+    );
 
     const concrete = mat(0xc9c9c2);
     BRIDGES.forEach(({ x, name }) => {
-      const isHosna = x === 164;
-      const hw = isHosna ? 6.55 : 4.55;
-      const label = textMat([name], 512, 92, isHosna ? '#14532d' : '#1f6fb5', '#ffffff', '#ffd54a');
-      if (isHosna) {
-        // Wide reinforced concrete bridge deck & stone abutment shoulders for كوبري الحصنة
-        box(12.6, 0.14, 7.9, mat(0x2a2f36, { roughness: 0.72 }), x, 0.018, -16);
-        box(13.8, 0.22, 8.2, concrete, x, 0.005, -16);
-        [-13.0, -19.0].forEach((lz) => {
-          poleList.push({ x: x - 6.75, z: lz, ry: -Math.PI / 2, dx: 1, dz: 0 });
-          poleList.push({ x: x + 6.75, z: lz, ry: Math.PI / 2, dx: -1, dz: 0 });
-        });
-      }
+      const label = textMat([name], 512, 92, '#1f6fb5', '#ffffff', '#ffd54a');
       [-1, 1].forEach((side) => {
-        const railX = x + side * hw;
-        box(0.55, 0.98, 8.0, concrete, railX, 0.5, -16);
-        box(0.75, 1.38, 0.75, concrete, railX, 0.7, -19.8);
-        box(0.75, 1.38, 0.75, concrete, railX, 0.7, -12.2);
+        const railX = x + side * 4.55;
+        box(0.55, 0.95, 7.8, concrete, railX, 0.5, -16);
+        box(0.75, 1.35, 0.75, concrete, railX, 0.7, -19.8);
+        box(0.75, 1.35, 0.75, concrete, railX, 0.7, -12.2);
         const pl = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.85), label);
-        pl.position.set(x + side * (hw - 0.35), 0.65, -16);
+        pl.position.set(x + side * 4.2, 0.65, -16);
         pl.rotation.y = (-side * Math.PI) / 2;
         scene.add(pl);
       });
-      // Overhead Bridge Sign Arch so players immediately read bridge names while driving!
-      signBoard(x + (isHosna ? 7.6 : 5.8), -11.4, 0, [name], 6.4, 1.45, '#14532d', '#ffd54a');
+      // Overhead Bridge Sign Arch so players immediately read "كوبري العمدة — السماعنة" while driving!
+      signBoard(x + 5.8, -11.4, 0, [name], 6.4, 1.45, '#14532d', '#ffd54a');
     });
 
     const drainMat = waterMat.clone();
@@ -3550,175 +3363,6 @@ export function createWorldManager(scene: THREE.Scene) {
       stallOffsetIdx: 9,
     });
 
-    // Famous "موقف كوبري الحصنة" Taxi & Microbus Terminal directly beside كوبري الحصنة (x=196, z=24)
-    {
-      const tx = 196;
-      const tz = 24;
-      const tw = 34;
-      const td = 26;
-      buildingFootprints.push({ x0: tx - tw / 2 - 1, x1: tx + tw / 2 + 1, z0: 10.5, z1: tz + td / 2 + 1 });
-
-      // Tarmac plaza floor flush to Main Street (z=9..37)
-      plane(tw, td + 2, mat(0x282d33, { roughness: 0.72 }), tx, 0.032, tz);
-      plane(tw - 2, 4, mat(0x282d33, { roughness: 0.72 }), tx, 0.032, 10.5);
-      // Concrete sidewalk aprons & yellow/black perimeter curbs (open on North entrance facing road)
-      const curbGold = mat(0xf5c542, { roughness: 0.6 });
-      const steelM = mat(0x2d3748, { metalness: 0.65, roughness: 0.35 });
-      const canopyRoof = mat(0x14532d, { roughness: 0.55 });
-      const trimGold = mat(0xffc928, { roughness: 0.4 });
-      const lightStrip = new THREE.MeshBasicMaterial({ color: 0xffe49e });
-
-      // Perimeter low curbs on West, East & South
-      box(0.45, 0.24, td, curbGold, tx - tw / 2 + 0.25, 0.12, tz + 1);
-      box(0.45, 0.24, td, curbGold, tx + tw / 2 - 0.25, 0.12, tz + 1);
-      box(tw, 0.24, 0.45, curbGold, tx, 0.12, tz + td / 2 + 0.75);
-      addObs(tx - tw / 2 + 0.25, tz + 1, 0.6, td);
-      addObs(tx + tw / 2 - 0.25, tz + 1, 0.6, td);
-      addObs(tx, tz + td / 2 + 0.75, tw, 0.6);
-
-      // Painted yellow parking bay lines for microbuses & taxis
-      [-14.5, -10.0, -5.5, 5.5, 10.0, 14.5].forEach((ox) => {
-        plane(0.22, 6.4, curbGold, tx + ox, 0.04, 28.5);
-      });
-      plane(12, 0.22, curbGold, tx - 10.0, 0.04, 25.3);
-      plane(10, 0.22, curbGold, tx + 10.0, 0.04, 25.3);
-
-      // Main South Passenger Waiting Canopy (مظلة الانتظار الرئيسية)
-      box(18, 0.22, 4.4, canopyRoof, tx - 1, 3.35, 33.8);
-      box(18.3, 0.14, 4.6, trimGold, tx - 1, 3.22, 33.8);
-      box(14, 0.08, 0.35, lightStrip, tx - 1, 3.16, 33.5);
-      [-9, -3, 3, 7].forEach((px) => {
-        box(0.28, 3.25, 0.28, steelM, tx + px, 1.62, 35.4);
-        addObs(tx + px, 35.4, 0.45, 0.45);
-      });
-      // Concrete passenger waiting platform & benches under main canopy
-      plane(18, 4.2, mat(0xb8afa0, { roughness: 0.85 }), tx - 1, 0.06, 33.8);
-      [-5.5, 0, 5.2].forEach((bx) => {
-        box(3.2, 0.14, 0.75, mat(0x7c512f), tx - 1 + bx, 0.48, 34.0);
-        [-1.2, 1.2].forEach((lx) => box(0.16, 0.46, 0.6, steelM, tx - 1 + bx + lx, 0.23, 34.0));
-      });
-
-      // East Side Waiting Canopy
-      box(4.0, 0.22, 9.6, canopyRoof, tx + 13.8, 3.2, 20.0);
-      box(4.2, 0.14, 9.8, trimGold, tx + 13.8, 3.08, 20.0);
-      box(0.32, 0.08, 7.5, lightStrip, tx + 13.4, 3.02, 20.0);
-      [-3.8, 3.8].forEach((pz) => {
-        box(0.24, 3.1, 0.24, steelM, tx + 15.2, 1.55, 20.0 + pz);
-        addObs(tx + 15.2, 20.0 + pz, 0.4, 0.4);
-      });
-      plane(3.6, 9.4, mat(0xb8afa0, { roughness: 0.85 }), tx + 13.8, 0.06, 20.0);
-      box(0.75, 0.14, 4.4, mat(0x7c512f), tx + 14.1, 0.48, 20.0);
-
-      // Overhead Illuminated Terminal Portal Sign spanning entrance (cars pass effortlessly underneath)
-      box(0.4, 6.2, 0.4, steelM, tx - 8.5, 3.1, 12.2);
-      box(0.4, 6.2, 0.4, steelM, tx + 8.5, 3.1, 12.2);
-      addObs(tx - 8.5, 12.2, 0.65, 0.65);
-      addObs(tx + 8.5, 12.2, 0.65, 0.65);
-      box(17.6, 1.85, 0.36, mat(0x0f291e), tx, 5.4, 12.2);
-      const archFaceMat = textMat(
-        ['موقف كوبري الحصنة', 'خط السماعنة / فاقوس'],
-        1024,
-        240,
-        '#14532d',
-        '#ffffff',
-        '#ffd54a'
-      );
-      const archFront = new THREE.Mesh(new THREE.PlaneGeometry(17.2, 1.7), archFaceMat);
-      archFront.position.set(tx, 5.4, 12.01);
-      archFront.rotation.y = Math.PI;
-      scene.add(archFront);
-      const archBack = new THREE.Mesh(new THREE.PlaneGeometry(17.2, 1.7), archFaceMat);
-      archBack.position.set(tx, 5.4, 12.39);
-      scene.add(archBack);
-
-      // Roadside iconic sign right near the bridge corner
-      signBoard(tx - 13.5, 12.4, Math.PI, ['موقف كوبري الحصنة - خط السماعنة / فاقوس'], 8.6, 1.7, '#14532d', '#ffd54a');
-
-      // Regularly Parked Microbuses & Taxis inside marked bays (central pickup zone remains wide open!)
-      const terminalFleet: Array<{ type: VehicleType; x: number; z: number; ry: number }> = [
-        { type: 'micro', x: tx - 12.2, z: 21.5, ry: Math.PI },
-        { type: 'micro', x: tx - 12.2, z: 28.8, ry: Math.PI },
-        { type: 'micro', x: tx - 7.7, z: 28.8, ry: Math.PI },
-        { type: 'taxi', x: tx + 7.7, z: 28.8, ry: Math.PI },
-        { type: 'taxi', x: tx + 12.2, z: 28.8, ry: Math.PI },
-      ];
-      terminalFleet.forEach((v) => {
-        const m = buildAnyNpcModel(v.type);
-        m.group.position.set(v.x, 0, v.z);
-        m.group.rotation.y = v.ry;
-        scene.add(m.group);
-        parked.push(m.group);
-        addObs(v.x, v.z, 2.0, v.type === 'micro' ? 5.2 : 4.5);
-      });
-
-      // Seated waiting passengers under the canopies (InstancedMesh residentSpots)
-      [-6.5, -5.2, -1.2, 0.2, 4.0, 5.4].forEach((bx, idx) => {
-        if (residentSpots.length >= 460) return;
-        const sh = idx % 3 === 0 ? 0x124734 : rpick([0x182b49, 0xf2ece0, 0x3b5998, 0x7a5a3a]);
-        residentSpots.push({
-          x: tx - 1 + bx,
-          y: 0.06,
-          z: 33.7,
-          yaw: Math.PI,
-          pose: 'sit',
-          hasChair: false,
-          hasTable: false,
-          hasTea: idx % 2 === 0,
-          isTracksuit: sh === 0x124734 || sh === 0x182b49,
-          shirtHex: sh,
-          pantsHex: sh === 0x124734 || sh === 0x182b49 ? sh : 0x25303d,
-          skinHex: rpick([0xe0ac82, 0xc68a5e, 0xa9714a]),
-          hairHex: 0x191410,
-          chairHex: 0x7c512f,
-          phase: R() * Math.PI * 2,
-          talkSpeed: 1.5 + R() * 1.1,
-        });
-      });
-
-      // Standing passengers waiting along the terminal pickup curb with bags
-      [
-        [tx - 3.5, 16.5, Math.PI],
-        [tx + 2.2, 16.2, Math.PI],
-        [tx + 12.2, 18.8, -Math.PI / 2],
-        [tx + 12.2, 22.0, -Math.PI / 2],
-      ].forEach(([px, pz, yaw]) => {
-        const rig = makeRealisticPerson(R, { galabiyaP: 0.35, hijabP: 0.35, bag: true, shadow: false });
-        rig.root.position.set(px, 0, pz);
-        rig.root.rotation.y = yaw;
-        scene.add(rig.root);
-        marketShoppers.push({
-          ...rig,
-          mode: 'buy',
-          x0: px,
-          z0: pz,
-          x1: px,
-          z1: pz,
-          t: 0,
-          dir: 1,
-          speed: 0,
-          phase: R() * Math.PI * 2,
-          baseYaw: yaw,
-          downTimer: 0,
-          kx: px,
-          ky: 0,
-          kz: pz,
-          vx: 0,
-          vy: 0,
-          vz: 0,
-          fallYaw: yaw,
-          fallSide: 1,
-        });
-      });
-
-      // 4 Tall Terminal Floodlights for bright night visibility
-      [
-        { x: tx - 15.8, z: 13.5, ry: -Math.PI / 2, dx: 1, dz: 0 },
-        { x: tx + 15.8, z: 13.5, ry: Math.PI / 2, dx: -1, dz: 0 },
-        { x: tx - 15.8, z: 35.5, ry: -Math.PI / 2, dx: 1, dz: 0 },
-        { x: tx + 15.8, z: 35.5, ry: Math.PI / 2, dx: -1, dz: 0 },
-      ].forEach((lp) => poleList.push(lp));
-    }
-
     // Mosques & Landmarks
     mosque(34, -105, 18, 26, 'W', 'المسجد الكبير', 4, [
       [27, -94.5, 26],
@@ -3799,60 +3443,18 @@ export function createWorldManager(scene: THREE.Scene) {
     stopSign.rotation.y = Math.PI;
     scene.add(stopSign);
 
-    // Road signs positioned strictly on sidewalks (z=14.5 / z=-14.5 / avenue shoulders) to keep roads 100% unobstructed
-    officialEgyptianSign(-1435, 14.5, -Math.PI / 2, 'أهلاً بكم في السماعنة', 'تحيا مصر — البوابة الغربية لمركز فاقوس', 9.6, 3.4);
-    officialEgyptianSign(-232, 14.5, -Math.PI / 2, 'أهلاً بكم في السماعنة', 'تحيا مصر — قرية السماعنة — مركز فاقوس', 9.4, 3.4);
-    officialEgyptianSign(28, -23.5, 0, 'تحيا مصر', 'أهلاً بكم في السماعنة — بالعمل نبني الوطن', 8.8, 3.1);
-    officialEgyptianSign(760, 14.5, Math.PI, 'تحيا مصر — السماعنة ترحب بكم', 'الشرقية — مركز فاقوس — قودوا بأمان', 9.2, 3.2);
-    officialEgyptianSign(1435, 14.5, Math.PI / 2, 'أهلاً بكم في السماعنة', 'تحيا مصر — البوابة الشرقية لطريق فاقوس', 9.6, 3.4);
-    officialEgyptianSign(28, 248, Math.PI, 'أهلاً بكم في السماعنة', 'تحيا مصر — طريق بحر البقر الدائري', 8.8, 3.1);
-    signBoard(57.2, 14.5, Math.PI, ['أهلاً بكم في الشرقية', 'اشكر — السماعنة'], 5.2, 1.5, '#0e6b3b', '#ffd54a');
-    signBoard(219, 14.5, -Math.PI / 2, ['طريق فاقوس', '↑'], 8, 3.2, '#0e6b3b', '#ffffff');
+    signBoard(-232, 10.4, Math.PI, ['أهلاً بكم في الشرقية', 'قرية السماعنة', 'مركز فاقوس'], 9, 3.6, '#0e6b3b', '#ffffff');
+    signBoard(57.2, 10.4, Math.PI, ['أهلاً بكم في الشرقية', 'اشكر — السماعنة'], 4.2, 1.3, '#0e6b3b', '#ffd54a');
+    signBoard(205, -10.0, 0, ['طريق فاقوس', '↑'], 8, 3.2, '#0e6b3b', '#ffffff');
 
-    // Giant Egyptian Highway Billboard (تحيا مصر — أهلاً بكم في السماعنة) strictly on the wide sidewalk
-    const bbGroup = new THREE.Group();
-    bbGroup.position.set(-110, 0, 15.2);
-    bbGroup.rotation.y = Math.PI;
-    scene.add(bbGroup);
-    const bbPillars = mat(0x22262c, { metalness: 0.85, roughness: 0.25 });
-    // Dual steel pillars (8.5m high clearance)
-    box(0.5, 8.5, 0.5, bbPillars, -4.5, 4.25, 0, bbGroup);
-    box(0.5, 8.5, 0.5, bbPillars, 4.5, 4.25, 0, bbGroup);
-    box(10.8, 0.35, 0.5, bbPillars, 0, 5.8, 0, bbGroup);
-    box(10.8, 0.35, 0.5, bbPillars, 0, 8.2, 0, bbGroup);
-    // Large white billboard face
-    const bbFaceGeo = new THREE.PlaneGeometry(10.5, 4.2);
-    const bbMat = textMat(
-      ['تحيا مصر', 'أهلاً بكم في قرية السماعنة — مركز فاقوس', 'تصميم: محمد السيد × محمد أيمن كليخة × محمد جونيور'],
-      1024,
-      410,
-      '#ffffff',
-      '#991b1b',
-      '#d97706'
-    );
-    const bbMesh = new THREE.Mesh(bbFaceGeo, bbMat);
-    bbMesh.position.set(0, 7.2, 0.3);
-    bbGroup.add(bbMesh);
-    const bbBack = new THREE.Mesh(bbFaceGeo, mat(0x181a1f));
-    bbBack.position.set(0, 7.2, -0.3);
-    bbBack.rotation.y = Math.PI;
-    bbGroup.add(bbBack);
-    // Spotlights on top of billboard
-    [-3.8, 0, 3.8].forEach((lx) => {
-      box(0.25, 0.25, 0.8, bbPillars, lx, 9.4, 0.4, bbGroup);
-      box(0.3, 0.2, 0.15, mat(0xffebb0), lx, 9.4, 0.8, bbGroup);
-    });
-    addObs(-110, 15.2, 10.5, 1.2);
-
-    // Wall tribute and credits on the sidewalk
-    box(16, 3.2, 0.4, mat(0xe8dcc0), -60, 1.6, -14.5);
-    box(16.4, 0.25, 0.7, mat(0xb9ad92), -60, 3.25, -14.5);
-    addObs(-60, -14.5, 16.4, 0.7);
+    box(14, 3, 0.4, mat(0xe8dcc0), -60, 1.5, -9);
+    box(14.4, 0.25, 0.7, mat(0xb9ad92), -60, 3.1, -9);
+    addObs(-60, -9, 14.4, 0.7);
     const wallTxt = new THREE.Mesh(
-      new THREE.PlaneGeometry(15, 2.5),
-      textMat(['تصميم وتطوير', 'محمد السيد & محمد أيمن كليخة'], 1024, 256, '#efe4c8', '#b3261e', '#b3261e')
+      new THREE.PlaneGeometry(13, 2.4),
+      textMat(['تصميم وتطوير', 'محمد السيد'], 1024, 256, '#efe4c8', '#b3261e', '#b3261e')
     );
-    wallTxt.position.set(-60, 1.6, -14.28);
+    wallTxt.position.set(-60, 1.6, -8.78);
     scene.add(wallTxt);
 
     const smc = document.createElement('canvas');
@@ -3866,14 +3468,14 @@ export function createWorldManager(scene: THREE.Scene) {
     } catch {
       // ignore
     }
-    smg.font = '800 110px ' + FONT;
-    smg.lineWidth = 12;
-    smg.strokeStyle = 'rgba(0,0,0,.6)';
-    smg.strokeText('محمد السيد × محمد أيمن كليخة', 512, 135);
-    smg.fillStyle = '#ffc928';
-    smg.fillText('محمد السيد × محمد أيمن كليخة', 512, 135);
+    smg.font = '800 170px ' + FONT;
+    smg.lineWidth = 14;
+    smg.strokeStyle = 'rgba(0,0,0,.55)';
+    smg.strokeText('محمد السيد', 512, 135);
+    smg.fillStyle = '#ffffff';
+    smg.fillText('محمد السيد', 512, 135);
     const startMark = new THREE.Mesh(
-      new THREE.PlaneGeometry(11, 2.5),
+      new THREE.PlaneGeometry(9, 2.25),
       new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(smc), transparent: true, depthWrite: false })
     );
     startMark.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
@@ -3944,38 +3546,34 @@ export function createWorldManager(scene: THREE.Scene) {
       if (z > -91) placeBuilding(151, z, 10, 8, 'E', { shopP: 0.15 });
     }
 
-    // Palms, Trees, Poles — Rich Egyptian foliage lining all highways, waterways, alleys & squares
+    // Palms, Trees, Poles
     const addPalm = (x: number, z: number) => {
       if (freeObs(x, z, 0.6) && !inMarketBounds(x, z, 2) && !roadHit(x, z, 1.5)) {
-        palmList.push({ x, z, h: rr(6.2, 10.2), s: rr(0.85, 1.24), r: R() * 6.28 });
+        palmList.push({ x, z, h: rr(6.2, 9.8), s: rr(0.85, 1.2), r: R() * 6.28 });
         addObs(x, z, 0.9, 0.9);
       }
     };
-    for (let x = -1720; x < 1720; x += rr(10, 15)) {
+    for (let x = -312; x < 312; x += rr(9, 14)) {
       if (BRIDGES.every((b) => Math.abs(x - b.x) > 8)) addPalm(x, -10.8);
+    }
+    for (let x = -312; x < 312; x += rr(8, 13)) {
       if (BRIDGES.every((b) => Math.abs(x - b.x) > 9)) addPalm(x, -21.6);
     }
-    for (let x = -1700; x < 1700; x += rr(13, 19)) {
-      if (DRAIN_BRIDGES.every((b) => Math.abs(x - b.x) > 8)) {
-        addPalm(x, 161);
-        addPalm(x + 5, 169.2);
-      }
-      if (BAHR_BRIDGES.every((b) => Math.abs(x - b.x) > 9)) {
-        addPalm(x, BAHR_Z - 10.2);
-        addPalm(x + 6, BAHR_Z + 10.2);
-      }
+    for (let x = -312; x < 312; x += rr(12, 18)) {
+      addPalm(x, 161);
+      addPalm(x + 5, 169.2);
     }
-    for (let x = 216; x < 1740; x += rr(12, 17)) {
-      if (!roadHit(x, 12.2, 0.8)) addPalm(x, 12.2);
-      if (!roadHit(x + 5, -9.2, 0.8)) addPalm(x + 5, -9.2);
+    for (let x = 196; x < 316; x += rr(10, 15)) {
+      addPalm(x, 8.8);
+      addPalm(x + 4, -8.8);
     }
-    for (let x = -1740; x < -225; x += rr(12, 17)) {
-      if (!roadHit(x, 12.2, 0.8)) addPalm(x, 12.2);
-      if (!roadHit(x + 5, -9.2, 0.8)) addPalm(x + 5, -9.2);
+    for (let x = -316; x < -206; x += rr(10, 15)) {
+      addPalm(x, 8.8);
+      addPalm(x + 4, -8.8);
     }
-    for (let i = 0; i < 160; i++) {
-      const cx = rr(-520, 520);
-      const cz = rr(-260, 260);
+    for (let i = 0; i < 110; i++) {
+      const cx = rr(-300, 300);
+      const cz = rr(-185, 185);
       if (!isFree(cx, cz, 3)) continue;
       const n = 2 + Math.floor(R() * 5);
       for (let k = 0; k < n; k++) {
@@ -3987,26 +3585,14 @@ export function createWorldManager(scene: THREE.Scene) {
 
     const addTree = (x: number, z: number) => {
       if (freeObs(x, z, 0.85) && !inMarketBounds(x, z, 2.5) && !roadHit(x, z, 1.6)) {
-        treeList.push({ x, z, h: rr(3.1, 4.5), s: rr(0.95, 1.44) });
+        treeList.push({ x, z, h: rr(3.1, 4.4), s: rr(0.95, 1.42) });
         addObs(x, z, 0.85, 0.85);
       }
     };
     SIDE_X.forEach((sx) => {
-      for (let z = 30; z < 136; z += rr(13, 18)) {
+      for (let z = 30; z < 136; z += rr(14, 19)) {
         addTree(sx - 5.3, z);
         addTree(sx + 5.3, z + rr(3, 8));
-      }
-    });
-    [-1450, -1100, -960, -780, -550, -420, 420, 550, 780, 960, 1100, 1450].forEach((sx) => {
-      for (let z = 24; z < 340; z += rr(18, 25)) {
-        if (Math.abs(z - BAHR_Z) < 15) continue;
-        addTree(sx - 7.8, z);
-        addTree(sx + 7.8, z + 8);
-      }
-      for (let z = -34; z > -330; z -= rr(18, 25)) {
-        if (Math.abs(z - RAIL_Z) < 12) continue;
-        addTree(sx - 7.8, z);
-        addTree(sx + 7.8, z - 8);
       }
     });
     for (let z = -50; z > -120; z -= rr(14, 19)) {
@@ -4015,28 +3601,30 @@ export function createWorldManager(scene: THREE.Scene) {
       addTree(169.3, z);
     }
 
-    // Lush Dense Trees Behind ALL Houses, Around Outer Rings & Across Nile Delta Orchards
-    for (let x = -1720; x <= 1720; x += rr(10, 14)) {
+    // Lush Dense Trees Behind ALL Houses & In Countryside Orchards (zero empty gaps!)
+    for (let x = -1140; x <= 1140; x += rr(9, 13)) {
+      // Orchards directly behind South & North residential ribbons
       if (Math.abs(x) > 225) {
         addTree(x + rr(-2, 2), rr(80, 96));
-        addTree(x + rr(-2, 2), rr(122, 132));
+        addTree(x + rr(-2, 2), rr(98, 120));
         addTree(x + rr(-2, 2), rr(-92, -110));
-        addTree(x + rr(-2, 2), rr(-134, -142));
+        addTree(x + rr(-2, 2), rr(-115, -135));
       }
-      if (R() < 0.72) addTree(x + rr(-3, 3), rr(312, 344));
-      if (R() < 0.72) addTree(x + rr(-3, 3), rr(-292, -328));
-      if (R() < 0.65) addPalm(x + rr(-4, 4), rr(388, 412));
-      if (R() < 0.65) addPalm(x + rr(-4, 4), rr(-372, -465));
+      // Lush green belt behind Ring roads & agricultural fields (clearing Bahr El-Baqar at z=294)
+      if (R() < 0.72) addTree(x + rr(-3, 3), rr(308, 336));
+      if (R() < 0.72) addTree(x + rr(-3, 3), rr(-292, -330));
+      if (R() < 0.6) addPalm(x + rr(-4, 4), rr(344, 395));
+      if (R() < 0.6) addPalm(x + rr(-4, 4), rr(-340, -395));
     }
-    // Additional dense shade tree & palm groves across the entire expanded map
-    for (let i = 0; i < 740; i++) {
-      const x = rr(-1740, 1740);
-      const z = rr(-505, 412);
-      if (Math.abs(z - BAHR_Z) > 12 && isFree(x, z, 2.0)) addTree(x, z);
-    }
+    // Additional orchard clusters scattered across the entire valley
     for (let i = 0; i < 420; i++) {
-      const x = rr(-1740, 1740);
-      const z = rr(-505, 412);
+      const x = rr(-1150, 1150);
+      const z = rr(-395, 395);
+      if (Math.abs(z - BAHR_Z) > 12 && isFree(x, z, 2.1)) addTree(x, z);
+    }
+    for (let i = 0; i < 240; i++) {
+      const x = rr(-1150, 1150);
+      const z = rr(-395, 395);
       if (Math.abs(z - BAHR_Z) > 12 && isFree(x, z, 1.8)) addPalm(x, z);
     }
 
@@ -4062,796 +3650,43 @@ export function createWorldManager(scene: THREE.Scene) {
     }
     for (let x = -66; x < 104; x += 26) addPole(x, 145.5, Math.PI);
 
-    buildBeachAndCorniche();
+    // Realistic shop ad-boards lining BOTH sidewalks of the main village highway.
+    // Every board sits on the sidewalk (north z=+10.4 / south z=-10.0) — never inside the driving lanes
+    // (main road carriageway is between z=-9 and z=+9) or across the side-street junctions.
+    const villageAds: Array<[string, string, string, string]> = [
+      ['سوبر ماركت السماعنة', 'بقالة وجملة — توصيل داخل القرية', '#b91c1c', '#ffffff'],
+      ['مخبز أبو خليل', 'خبز بلدي وفطير طازج يومياً', '#b45309', '#fff7e6'],
+      ['مواصلات السماعنة', 'موقف الميكروباص — فاقوس', '#0e6b3b', '#ffd54a'],
+      ['ورشة الحدادة', 'حدادة ولحام وأبواب وشبابيك', '#334155', '#ffe082'],
+      ['عيادة د. سمير', 'باطنة وأطفال — بالحجز المسبق', '#1d4ed8', '#ffffff'],
+      ['صيدلية النور', 'خدمة ٢٤ ساعة — أدوية طبية', '#047857', '#ecfdf5'],
+      ['مطعم وكشري السماعنة', 'مشويات وأسماك وطواجن', '#9b2226', '#ffe082'],
+      ['أحمد للخضار والفاكهة', 'خضار وفاكهة بالجملة', '#16a34a', '#ffffff'],
+      ['مكتب تموين القرية', 'بطاقات التموين والخبز المدعّم', '#4338ca', '#ffffff'],
+      ['ملابس العيد', 'ملابس وأحذية — تخفيضات', '#be185d', '#ffffff'],
+      ['مغسلة وكهرباء سيارات', 'زيت وبنشر وخدمة سريعة', '#0e7490', '#ffffff'],
+      ['حلاق أبو يوسف', 'حلاقة وكوافير — رجالي', '#7c3aed', '#ffffff'],
+    ];
+    const adAvoid = [
+      -780, -720, -550, -515, -420, -350, -285, -232, -178, -152, -133, -90, -70, -55, -40,
+      20, 57, 110, 164, 205, 262, 420, 550, 600, 780,
+    ];
+    const adSlots: number[] = [];
+    for (let adX = -330; adX <= 330; adX += 30) {
+      if (adAvoid.some((j) => Math.abs(adX - j) < 16)) continue;
+      adSlots.push(adX);
+    }
+    adSlots.forEach((adX, idx) => {
+      const ad = villageAds[idx % villageAds.length];
+      const north = idx % 2 === 0;
+      signBoard(adX, north ? 10.4 : -10.0, north ? Math.PI : 0, [ad[0], ad[1]], 6.4, 1.7, ad[2], ad[3]);
+    });
+
+    buildBeach();
     buildPalms();
     buildTrees();
     buildPoles();
     buildTrafficSignals();
-    buildLivingResidents();
-  }
-
-  function buildBeachAndCorniche() {
-    // 1. Procedural Warm Golden Sand Beach Texture ("الشاطئ الرملي الذهبي")
-    const sandC = document.createElement('canvas');
-    sandC.width = sandC.height = 256;
-    const sg = sandC.getContext('2d')!;
-    sg.fillStyle = '#e6c882';
-    sg.fillRect(0, 0, 256, 256);
-    const sRng = mulberry32(9917);
-    for (let i = 0; i < 4800; i++) {
-      const sx = sRng() * 256;
-      const sy = sRng() * 256;
-      sg.fillStyle =
-        sRng() < 0.45
-          ? 'rgba(255, 244, 206, 0.28)'
-          : sRng() < 0.82
-            ? 'rgba(205, 166, 94, 0.24)'
-            : 'rgba(176, 138, 76, 0.16)';
-      sg.fillRect(sx, sy, 2 + sRng() * 3, 1.5 + sRng() * 2);
-    }
-    const sandTex = new THREE.CanvasTexture(sandC);
-    sandTex.colorSpace = THREE.SRGBColorSpace;
-    sandTex.wrapS = sandTex.wrapT = THREE.RepeatWrapping;
-    sandTex.repeat.set(220, 12);
-    sandTex.anisotropy = 8;
-    const sandMat = new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.94, metalness: 0.02 });
-
-    // Dry golden beach apron (z = 436..482) + wet shore edge
-    const beachApron = new THREE.Mesh(new THREE.PlaneGeometry(5600, 48), sandMat);
-    beachApron.rotation.x = -Math.PI / 2;
-    beachApron.position.set(0, 0.044, 460);
-    beachApron.receiveShadow = true;
-    scene.add(beachApron);
-
-    const wetSand = new THREE.Mesh(
-      new THREE.PlaneGeometry(5600, 7),
-      mat(0xc29e5a, { roughness: 0.45, metalness: 0.08 })
-    );
-    wetSand.rotation.x = -Math.PI / 2;
-    wetSand.position.set(0, 0.046, 480);
-    wetSand.receiveShadow = true;
-    scene.add(wetSand);
-
-    // Underwater sandy slope (z = 482..518) + deep sea floor (z = 518..1860)
-    const slopeGeo = new THREE.PlaneGeometry(5600, 36, 1, 8);
-    slopeGeo.rotateX(-Math.PI / 2);
-    const sPos = slopeGeo.attributes.position;
-    for (let i = 0; i < sPos.count; i++) {
-      const zLocal = sPos.getZ(i);
-      const t = (zLocal + 18) / 36;
-      sPos.setY(i, 0.044 - t * 1.48);
-    }
-    slopeGeo.computeVertexNormals();
-    const slopeMesh = new THREE.Mesh(slopeGeo, sandMat);
-    slopeMesh.position.set(0, 0, 500);
-    slopeMesh.receiveShadow = true;
-    scene.add(slopeMesh);
-
-    const seaFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(5600, 1350),
-      mat(0x0a4966, { roughness: 0.95 })
-    );
-    seaFloor.rotation.x = -Math.PI / 2;
-    seaFloor.position.set(0, -1.44, 1193);
-    scene.add(seaFloor);
-
-    // 2. Massive Turquoise Sea Surface with Sun Shimmer & Gentle Waves ("البحر الكبير")
-    const seaGradC = document.createElement('canvas');
-    seaGradC.width = 64;
-    seaGradC.height = 512;
-    const wg = seaGradC.getContext('2d')!;
-    const seaGrad = wg.createLinearGradient(0, 0, 0, 512);
-    seaGrad.addColorStop(0.0, '#03578c');   // deep horizon azure
-    seaGrad.addColorStop(0.55, '#027db5');  // open sea blue-teal
-    seaGrad.addColorStop(0.86, '#0ea5c6');  // vibrant turquoise
-    seaGrad.addColorStop(0.96, '#26d0ce');  // crystal coastal aquamarine
-    seaGrad.addColorStop(1.0, '#5eead4');   // bright shallow surf edge
-    wg.fillStyle = seaGrad;
-    wg.fillRect(0, 0, 64, 512);
-    const seaTex = new THREE.CanvasTexture(seaGradC);
-    seaTex.colorSpace = THREE.SRGBColorSpace;
-    seaTex.anisotropy = 4;
-
-    const seaMat = new THREE.MeshPhysicalMaterial({
-      map: seaTex,
-      color: 0xffffff,
-      roughness: 0.07,
-      metalness: 0.24,
-      clearcoat: 0.96,
-      clearcoatRoughness: 0.05,
-      envMapIntensity: 1.65,
-      transparent: true,
-      opacity: 0.9,
-    });
-    seaMat.onBeforeCompile = (shader) => {
-      shader.uniforms.waterTime = windTime;
-      shader.vertexShader =
-        'uniform float waterTime;\n' +
-        shader.vertexShader
-          .replace(
-            '#include <begin_vertex>',
-            `#include <begin_vertex>
-      transformed.z += sin(position.x * 0.085 + waterTime * 1.4) * 0.14 + sin(position.y * 0.24 + position.x * 0.035 - waterTime * 1.9) * 0.095;`
-          )
-          .replace(
-            '#include <beginnormal_vertex>',
-            `#include <beginnormal_vertex>
-      objectNormal = normalize(vec3(-0.015 * cos(position.x * 0.085 + waterTime * 1.4), -0.023 * cos(position.y * 0.24 + position.x * 0.035 - waterTime * 1.9), 1.0));`
-          );
-    };
-    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(5600, 1360, 140, 48), seaMat);
-    ocean.rotation.x = -Math.PI / 2;
-    ocean.position.set(0, 0.062, 1158); // Shoreline starts at z = 478 -> z = 1838
-    ocean.receiveShadow = true;
-    scene.add(ocean);
-
-    // Animated shoreline wave surf foam ("رغوة الأمواج")
-    const foamC = document.createElement('canvas');
-    foamC.width = 512;
-    foamC.height = 64;
-    const fg = foamC.getContext('2d')!;
-    const fGrad = fg.createLinearGradient(0, 0, 0, 64);
-    fGrad.addColorStop(0, 'rgba(255,255,255,0)');
-    fGrad.addColorStop(0.42, 'rgba(240,253,255,0.68)');
-    fGrad.addColorStop(0.68, 'rgba(255,255,255,0.92)');
-    fGrad.addColorStop(1, 'rgba(255,255,255,0)');
-    fg.fillStyle = fGrad;
-    fg.fillRect(0, 0, 512, 64);
-    fg.fillStyle = 'rgba(255,255,255,0.55)';
-    for (let x = 0; x < 512; x += 24) {
-      fg.beginPath();
-      fg.arc(x + 12, 34, 14, 0, Math.PI * 2);
-      fg.fill();
-    }
-    const foamTex = new THREE.CanvasTexture(foamC);
-    foamTex.wrapS = THREE.RepeatWrapping;
-    foamTex.repeat.set(90, 1);
-    seaFoamMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(5600, 6.5),
-      new THREE.MeshBasicMaterial({
-        map: foamTex,
-        transparent: true,
-        opacity: 0.72,
-        depthWrite: false,
-      })
-    );
-    seaFoamMesh.rotation.x = -Math.PI / 2;
-    seaFoamMesh.position.set(0, 0.072, 479.5);
-    scene.add(seaFoamMesh);
-
-    // Prevent driving into deep sea while letting walkers/cars stop right at the surf edge (z=479)
-    addObs(0, 487.5, 5600, 16);
-
-    // 3. Paved Corniche Promenade ("ممشى الكورنيش") + Balustrade + Lamps + Palms
-    const tileC = document.createElement('canvas');
-    tileC.width = tileC.height = 128;
-    const tg = tileC.getContext('2d')!;
-    tg.fillStyle = '#d7ccba';
-    tg.fillRect(0, 0, 128, 128);
-    tg.strokeStyle = 'rgba(130, 114, 92, 0.35)';
-    tg.lineWidth = 2;
-    for (let y = 0; y < 128; y += 32) {
-      for (let x = 0; x < 128; x += 32) {
-        tg.fillStyle = (x / 32 + y / 32) % 2 === 0 ? '#dfd6c7' : '#cbbca4';
-        tg.fillRect(x + 1, y + 1, 30, 30);
-        tg.strokeRect(x, y, 32, 32);
-      }
-    }
-    const tileTex = new THREE.CanvasTexture(tileC);
-    tileTex.colorSpace = THREE.SRGBColorSpace;
-    tileTex.wrapS = tileTex.wrapT = THREE.RepeatWrapping;
-    tileTex.repeat.set(320, 3);
-    tileTex.anisotropy = 4;
-    const promMat = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.85, metalness: 0.04 });
-    const promenade = new THREE.Mesh(new THREE.BoxGeometry(1520, 0.16, 11.2), promMat);
-    promenade.position.set(0, 0.08, 441.6);
-    promenade.receiveShadow = true;
-    scene.add(promenade);
-
-    // Seaside low stone wall/parapet with frequent 10m pedestrian access openings down to the sand
-    const wallMat = mat(0xe7dfd0, { roughness: 0.82 });
-    const capMat = mat(0x9f8f76, { roughness: 0.78 });
-    for (let x = -740; x <= 710; x += 50) {
-      const segW = 38;
-      const cx = x + segW / 2;
-      box(segW, 0.62, 0.45, wallMat, cx, 0.44, 446.9);
-      box(segW + 0.3, 0.12, 0.62, capMat, cx, 0.78, 446.9);
-      addObs(cx, 446.9, segW, 0.55);
-    }
-
-    // Coastal palm trees & illuminated Corniche lamp posts
-    for (let x = -740; x <= 740; x += 34) {
-      if (Math.abs(x - 20) > 12 && Math.abs(x + 420) > 12 && Math.abs(x - 420) > 12) {
-        palmList.push({ x, z: 418.4, h: rr(6.8, 9.4), s: rr(0.9, 1.18), r: R() * 6.28 });
-        addObs(x, 418.4, 0.9, 0.9);
-      }
-      poleList.push({ x, z: 436.6, ry: 0, dx: 0, dz: 1 });
-      if (x % 68 === 0 || Math.abs(x - 20) < 30) {
-        poleList.push({ x: x + 10, z: 446.2, ry: Math.PI, dx: 0, dz: -1 });
-      }
-    }
-
-    // Welcome Corniche Entrance Signs
-    signBoard(20, 417.5, 0, ['كورنيش وشاطئ السماعنة', 'أهلاً بكم على شاطئ البحر'], 11.4, 2.3, '#0e7490', '#fef08a');
-    signBoard(28, 358, 0, ['إلى كورنيش وشاطئ البحر ⬇'], 8.2, 1.8, '#0284c7', '#ffffff');
-
-    // 4. Seaside Open-Air Cafeterias along the Corniche ("كافيتريات الكورنيش")
-    const cafes = [
-      { x: -460, name: 'كافيتريا شاطئ السماعنة', col: '#0284c7' },
-      { x: -180, name: 'كافيه نسيم البحر', col: '#0d9488' },
-      { x: 64, name: 'كافيتريا الكورنيش الرئيسي', col: '#d97706' },
-      { x: 260, name: 'كازينو ومشروبات الشاطئ', col: '#dc2626' },
-      { x: 465, name: 'استراحة بحر السماعنة', col: '#0284c7' },
-    ];
-    const woodMat = mat(0x784b2a, { roughness: 0.88 });
-    const cafeFloorMat = mat(0xb89668, { roughness: 0.85 });
-    const resSkins = [0xe8b48a, 0xd49b72, 0xc3855c, 0xf0c79e];
-    const resShirts = [0xf8fafc, 0x38bdf8, 0xfbbf24, 0xfb7185, 0x34d399, 0x1e3a8a, 0xe11d48];
-    const resPants = [0x1e293b, 0x334155, 0x475569, 0x78350f];
-    const resHairs = [0x111111, 0x2a1b10, 0x4b3621];
-    let resSeed = 8821;
-    const nextRes = () => {
-      resSeed = (resSeed * 1664525 + 1013904223) >>> 0;
-      return resSeed / 4294967296;
-    };
-
-    cafes.forEach((cf) => {
-      const cz = 441.5;
-      box(14, 0.1, 7.6, cafeFloorMat, cf.x, 0.19, cz);
-      [-6.5, 0, 6.5].forEach((dx) => {
-        box(0.22, 3.1, 0.22, woodMat, cf.x + dx, 1.7, cz - 3.3);
-        box(0.22, 3.1, 0.22, woodMat, cf.x + dx, 1.7, cz + 3.3);
-      });
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.14, 8.2), awningMat(cf.col));
-      roof.position.set(cf.x, 3.32, cz);
-      roof.rotation.x = 0.08;
-      roof.castShadow = true;
-      scene.add(roof);
-
-      // Service counter + glowing Arabic signboard
-      box(4.6, 1.05, 1.1, woodMat, cf.x - 3.8, 0.72, cz - 2.3);
-      const sg = new THREE.Mesh(
-        new THREE.PlaneGeometry(7.2, 1.0),
-        textMat([cf.name], 512, 96, cf.col, '#ffffff', '#fef08a')
-      );
-      sg.position.set(cf.x, 3.9, cz - 3.7);
-      sg.rotation.y = Math.PI;
-      scene.add(sg);
-      const sgSea = sg.clone();
-      sgSea.position.set(cf.x, 3.9, cz + 3.7);
-      sgSea.rotation.y = 0;
-      scene.add(sgSea);
-      addObs(cf.x - 3.8, cz - 2.3, 4.8, 1.3);
-
-      // Seated cafe guests sipping tea
-      [-0.5, 3.8].forEach((txOff, ti) => {
-        const seatX = cf.x + txOff;
-        const seatZ = cz + (ti % 2 === 0 ? 0.6 : -0.4);
-        residentSpots.push({
-          x: seatX,
-          y: 0.24,
-          z: seatZ,
-          yaw: 0,
-          pose: 'sit',
-          hasChair: true,
-          hasTable: true,
-          hasTea: true,
-          isTracksuit: false,
-          shirtHex: resShirts[Math.floor(nextRes() * resShirts.length)],
-          pantsHex: resPants[Math.floor(nextRes() * resPants.length)],
-          skinHex: resSkins[Math.floor(nextRes() * resSkins.length)],
-          hairHex: resHairs[Math.floor(nextRes() * resHairs.length)],
-          chairHex: 0x0ea5e9,
-          phase: nextRes() * 6.28,
-          talkSpeed: 1.5 + nextRes(),
-        });
-      });
-    });
-
-    // 5. Colorful Beach Umbrellas & Lounge Chairs ("الشمسيات الملونة وكراسي الشاطئ")
-    const umbrellaSpots: Array<{ x: number; z: number; col: number }> = [];
-    const umbPalette = [0xef4444, 0x0284c7, 0xf59e0b, 0x10b981, 0xe11d48, 0x06b6d4, 0xf97316];
-    for (let x = -660; x <= 660; x += 48) {
-      umbrellaSpots.push({ x, z: 456.5, col: umbPalette[Math.abs(Math.round(x / 48)) % umbPalette.length] });
-      umbrellaSpots.push({ x: x + 22, z: 468.5, col: umbPalette[(Math.abs(Math.round(x / 48)) + 3) % umbPalette.length] });
-    }
-    const uCount = umbrellaSpots.length;
-    const poleGeo = new THREE.CylinderGeometry(0.055, 0.065, 2.75, 7);
-    const canopyGeo = new THREE.ConeGeometry(2.35, 0.92, 8);
-    const trimGeo = new THREE.CylinderGeometry(2.35, 2.38, 0.14, 8, 1, true);
-    const chairFrameGeo = new THREE.BoxGeometry(0.72, 0.24, 1.72);
-    const chairBackGeo = new THREE.BoxGeometry(0.72, 0.62, 0.14);
-    const tableDiskGeo = new THREE.CylinderGeometry(0.32, 0.28, 0.44, 8);
-
-    const poleInst = new THREE.InstancedMesh(poleGeo, mat(0x9a6b3d, { roughness: 0.78 }), uCount);
-    const canopyInst = new THREE.InstancedMesh(
-      canopyGeo,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.65, side: THREE.DoubleSide }),
-      uCount
-    );
-    const trimInst = new THREE.InstancedMesh(trimGeo, mat(0xf8fafc, { roughness: 0.65, side: THREE.DoubleSide }), uCount);
-    const frameInst = new THREE.InstancedMesh(chairFrameGeo, mat(0xf8fafc, { roughness: 0.52 }), uCount * 2);
-    const backInst = new THREE.InstancedMesh(chairBackGeo, mat(0x0ea5e9, { roughness: 0.6 }), uCount * 2);
-    const tblInst = new THREE.InstancedMesh(tableDiskGeo, mat(0xf8fafc, { roughness: 0.6 }), uCount);
-
-    const dm = new THREE.Object3D();
-    const uCol = new THREE.Color();
-    umbrellaSpots.forEach((u, i) => {
-      dm.rotation.set(0, 0, 0);
-      dm.position.set(u.x, 1.42, u.z);
-      dm.updateMatrix();
-      poleInst.setMatrixAt(i, dm.matrix);
-
-      dm.position.set(u.x, 2.85, u.z);
-      dm.rotation.set(0, (i * 0.4) % 6.28, 0);
-      dm.updateMatrix();
-      canopyInst.setMatrixAt(i, dm.matrix);
-      canopyInst.setColorAt(i, uCol.setHex(u.col));
-
-      dm.position.set(u.x, 2.34, u.z);
-      dm.updateMatrix();
-      trimInst.setMatrixAt(i, dm.matrix);
-
-      dm.rotation.set(0, 0, 0);
-      dm.position.set(u.x, 0.26, u.z);
-      dm.updateMatrix();
-      tblInst.setMatrixAt(i, dm.matrix);
-
-      [-1.08, 1.08].forEach((dx, ci) => {
-        const idx = i * 2 + ci;
-        dm.rotation.set(0, 0, 0);
-        dm.position.set(u.x + dx, 0.22, u.z + 0.15);
-        dm.updateMatrix();
-        frameInst.setMatrixAt(idx, dm.matrix);
-
-        dm.rotation.set(-0.48, 0, 0);
-        dm.position.set(u.x + dx, 0.5, u.z - 0.56);
-        dm.updateMatrix();
-        backInst.setMatrixAt(idx, dm.matrix);
-      });
-
-      // Add seated beachgoer under ~40% of umbrellas (InstancedMesh, zero extra draw calls!)
-      if (i % 3 === 0) {
-        residentSpots.push({
-          x: u.x - 1.08,
-          y: 0.044,
-          z: u.z + 0.05,
-          yaw: 0,
-          pose: 'sit',
-          hasChair: false,
-          hasTable: false,
-          hasTea: i % 6 === 0,
-          isTracksuit: false,
-          shirtHex: resShirts[Math.floor(nextRes() * resShirts.length)],
-          pantsHex: resPants[Math.floor(nextRes() * resPants.length)],
-          skinHex: resSkins[Math.floor(nextRes() * resSkins.length)],
-          hairHex: resHairs[Math.floor(nextRes() * resHairs.length)],
-          chairHex: 0xffffff,
-          phase: nextRes() * 6.28,
-          talkSpeed: 1.4 + nextRes(),
-        });
-      }
-    });
-    [poleInst, canopyInst, trimInst, frameInst, backInst, tblInst].forEach((inst) => {
-      inst.computeBoundingSphere();
-      scene.add(inst);
-    });
-
-    // 3 Wooden Lifeguard Watchtowers ("أبراج الإنقاذ")
-    [-340, 20, 360].forEach((lx) => {
-      const lz = 466;
-      const whiteWood = mat(0xf8fafc, { roughness: 0.72 });
-      const redRoof = mat(0xdc2626, { roughness: 0.65 });
-      [
-        [-1.1, -1.1],
-        [1.1, -1.1],
-        [-1.1, 1.1],
-        [1.1, 1.1],
-      ].forEach(([dx, dz]) => box(0.2, 3.2, 0.2, whiteWood, lx + dx, 1.6, lz + dz));
-      box(2.8, 0.2, 2.8, woodMat, lx, 3.1, lz);
-      box(2.8, 0.85, 0.14, whiteWood, lx, 3.55, lz + 1.3);
-      box(0.14, 0.85, 2.8, whiteWood, lx - 1.3, 3.55, lz);
-      box(0.14, 0.85, 2.8, whiteWood, lx + 1.3, 3.55, lz);
-      const rCone = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.1, 4), redRoof);
-      rCone.position.set(lx, 5.2, lz);
-      rCone.rotation.y = Math.PI / 4;
-      scene.add(rCone);
-      [
-        [-1.1, -1.1],
-        [1.1, -1.1],
-        [-1.1, 1.1],
-        [1.1, 1.1],
-      ].forEach(([dx, dz]) => box(0.14, 1.7, 0.14, whiteWood, lx + dx, 3.9, lz + dz));
-      addObs(lx, lz, 2.9, 2.9);
-    });
-
-    // 6. Sailing Ships & Egyptian Fishing Boats ("السفن والمراكب في عرض البحر")
-    const makeShip = (isCargo: boolean, accentHex: number, dir: number) => {
-      const g = new THREE.Group();
-      if (isCargo) {
-        // Large offshore cargo / passenger ship
-        box(32, 3.8, 7.6, mat(0x1e293b, { roughness: 0.6 }), 0, 1.5, 0, g);
-        box(33.2, 0.9, 7.8, mat(0xb91c1c, { roughness: 0.65 }), 0, -0.35, 0, g);
-        const bow = new THREE.Mesh(new THREE.ConeGeometry(3.8, 7.5, 4), mat(0x1e293b, { roughness: 0.6 }));
-        bow.rotation.z = -Math.PI / 2;
-        bow.rotation.x = Math.PI / 4;
-        bow.position.set(19.5, 1.5, 0);
-        g.add(bow);
-        // White bridge superstructure + glowing cabin windows
-        box(10, 4.2, 6.2, mat(0xf8fafc, { roughness: 0.5 }), -7.5, 5.4, 0, g);
-        box(7.2, 2.4, 6.8, mat(0xe2e8f0, { roughness: 0.45 }), -7.0, 8.5, 0, g);
-        box(
-          6.8,
-          0.9,
-          7.0,
-          new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffb703, emissiveIntensity: 0.95 }),
-          -7.0,
-          8.7,
-          0,
-          g
-        );
-        // Smokestack funnel + containers on deck
-        const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 4.2, 10), mat(accentHex));
-        funnel.position.set(-10.5, 9.2, 0);
-        g.add(funnel);
-        box(5.6, 2.2, 2.4, mat(0x0284c7), 3.5, 4.4, -1.6, g);
-        box(5.6, 2.2, 2.4, mat(0xd97706), 3.5, 4.4, 1.6, g);
-        box(5.6, 2.2, 2.4, mat(0x16a34a), 9.6, 4.4, 0, g);
-      } else {
-        // Colorful Egyptian fishing boat / felucca ("مركب صيد وفلوكة")
-        box(9.2, 1.3, 3.1, mat(0xf8fafc, { roughness: 0.65 }), 0, 0.55, 0, g);
-        box(9.6, 0.45, 3.25, mat(accentHex, { roughness: 0.6 }), 0, 1.15, 0, g);
-        const bow = new THREE.Mesh(new THREE.ConeGeometry(1.55, 2.8, 4), mat(accentHex));
-        bow.rotation.z = -Math.PI / 2;
-        bow.rotation.x = Math.PI / 4;
-        bow.position.set(5.9, 0.72, 0);
-        g.add(bow);
-        // Wheelhouse / mast + lateen sail
-        box(2.4, 1.8, 2.1, mat(0xe2e8f0), -1.8, 2.0, 0, g);
-        box(
-          1.9,
-          0.6,
-          2.2,
-          new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.85 }),
-          -1.8,
-          2.3,
-          0,
-          g
-        );
-        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 6.2, 7), woodMat);
-        mast.position.set(1.2, 3.9, 0);
-        g.add(mast);
-        const sailShape = new THREE.Shape();
-        sailShape.moveTo(0, 0);
-        sailShape.lineTo(4.2, 0.7);
-        sailShape.lineTo(0.3, 4.8);
-        sailShape.closePath();
-        const sail = new THREE.Mesh(
-          new THREE.ShapeGeometry(sailShape),
-          new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.82, side: THREE.DoubleSide })
-        );
-        sail.position.set(1.2, 2.0, 0.05);
-        g.add(sail);
-      }
-      g.rotation.y = dir > 0 ? 0 : Math.PI;
-      return g;
-    };
-
-    const vesselConfigs = [
-      { isCargo: true, x: -650, z: 625, dir: 1, speed: 4.2, col: 0xdc2626 },
-      { isCargo: true, x: 420, z: 710, dir: -1, speed: 3.6, col: 0x0284c7 },
-      { isCargo: true, x: -180, z: 810, dir: 1, speed: 4.8, col: 0xd97706 },
-      { isCargo: true, x: 760, z: 890, dir: -1, speed: 3.3, col: 0x15803d },
-      { isCargo: false, x: -520, z: 518, dir: 1, speed: 2.8, col: 0x0284c7 },
-      { isCargo: false, x: -160, z: 536, dir: -1, speed: 2.5, col: 0xdc2626 },
-      { isCargo: false, x: 110, z: 512, dir: 1, speed: 3.1, col: 0x0d9488 },
-      { isCargo: false, x: 360, z: 548, dir: -1, speed: 2.6, col: 0xd97706 },
-      { isCargo: false, x: 640, z: 525, dir: 1, speed: 2.9, col: 0x2563eb },
-      { isCargo: false, x: -780, z: 558, dir: 1, speed: 2.4, col: 0x16a34a },
-      { isCargo: false, x: 40, z: 568, dir: -1, speed: 3.2, col: 0xe11d48 },
-    ];
-    vesselConfigs.forEach((v, idx) => {
-      const root = makeShip(v.isCargo, v.col, v.dir);
-      root.position.set(v.x, 0.08, v.z);
-      scene.add(root);
-      seaVessels.push({
-        root,
-        x: v.x,
-        z: v.z,
-        dir: v.dir,
-        speed: v.speed,
-        phase: idx * 1.1,
-        bobAmp: v.isCargo ? 0.14 : 0.19,
-        rollAmp: v.isCargo ? 0.024 : 0.055,
-        limitX: 1280,
-      });
-    });
-
-    // 7. Strolling Beachgoers & Promenade Visitors ("المصطافون والزوار")
-    for (let x = -560; x <= 560; x += 70) {
-      spawnMarketPerson('walk', x - 18, 441.2, x + 22, 443.4, Math.PI / 2);
-      if (Math.abs(x) <= 440) {
-        spawnMarketPerson('walk', x - 16, 473.5, x + 18, 475.5, -Math.PI / 2);
-      }
-    }
-  }
-
-  function buildLivingResidents() {
-    if (!residentSpots.length) return;
-    const N = residentSpots.length;
-
-    const mergeParts = (parts: Array<{ geo: THREE.BufferGeometry; x: number; y: number; z: number }>) => {
-      const baked = parts.map((p) => {
-        const g = p.geo.clone();
-        g.translate(p.x, p.y, p.z);
-        return g;
-      });
-      return mergeGeometries(baked, false);
-    };
-
-    const chairGeo = mergeParts([
-      { geo: new THREE.BoxGeometry(0.42, 0.05, 0.42), x: 0, y: 0.42, z: 0 },
-      { geo: new THREE.BoxGeometry(0.42, 0.46, 0.05), x: 0, y: 0.66, z: -0.185 },
-      { geo: new THREE.BoxGeometry(0.045, 0.42, 0.045), x: -0.17, y: 0.21, z: -0.17 },
-      { geo: new THREE.BoxGeometry(0.045, 0.42, 0.045), x: 0.17, y: 0.21, z: -0.17 },
-      { geo: new THREE.BoxGeometry(0.045, 0.42, 0.045), x: -0.17, y: 0.21, z: 0.17 },
-      { geo: new THREE.BoxGeometry(0.045, 0.42, 0.045), x: 0.17, y: 0.21, z: 0.17 },
-    ]);
-    const tableGeo = mergeParts([
-      { geo: new THREE.CylinderGeometry(0.32, 0.32, 0.045, 10), x: 0, y: 0.64, z: 0 },
-      { geo: new THREE.CylinderGeometry(0.045, 0.055, 0.62, 7), x: 0, y: 0.31, z: 0 },
-      { geo: new THREE.CylinderGeometry(0.2, 0.22, 0.03, 8), x: 0, y: 0.015, z: 0 },
-    ]);
-    const sitLegsGeo = mergeParts([
-      { geo: new THREE.BoxGeometry(0.13, 0.12, 0.36), x: -0.1, y: 0.44, z: 0.16 },
-      { geo: new THREE.BoxGeometry(0.13, 0.12, 0.36), x: 0.1, y: 0.44, z: 0.16 },
-      { geo: new THREE.BoxGeometry(0.11, 0.38, 0.11), x: -0.1, y: 0.21, z: 0.31 },
-      { geo: new THREE.BoxGeometry(0.11, 0.38, 0.11), x: 0.1, y: 0.21, z: 0.31 },
-      { geo: new THREE.BoxGeometry(0.13, 0.08, 0.21), x: -0.1, y: 0.04, z: 0.35 },
-      { geo: new THREE.BoxGeometry(0.13, 0.08, 0.21), x: 0.1, y: 0.04, z: 0.35 },
-    ]);
-    const standLegsGeo = mergeParts([
-      { geo: new THREE.BoxGeometry(0.12, 0.66, 0.12), x: -0.1, y: 0.38, z: 0 },
-      { geo: new THREE.BoxGeometry(0.12, 0.66, 0.12), x: 0.1, y: 0.38, z: 0 },
-      { geo: new THREE.BoxGeometry(0.13, 0.08, 0.21), x: -0.1, y: 0.04, z: 0.03 },
-      { geo: new THREE.BoxGeometry(0.13, 0.08, 0.21), x: 0.1, y: 0.04, z: 0.03 },
-    ]);
-    const torsoGeo = new THREE.CylinderGeometry(0.19, 0.22, 0.56, 8);
-    const headGeo = new THREE.SphereGeometry(0.145, 9, 7);
-    const hairGeo = new THREE.SphereGeometry(0.153, 9, 6, 0, Math.PI * 2, 0, Math.PI * 0.58);
-    const armGeo = new THREE.CylinderGeometry(0.052, 0.044, 0.44, 7);
-    armGeo.translate(0, -0.2, 0);
-    const teaGeo = new THREE.CylinderGeometry(0.036, 0.028, 0.11, 7);
-
-    const chairSpots = residentSpots.filter((s) => s.hasChair);
-    const tableSpots = residentSpots.filter((s) => s.hasTable);
-    const sitSpots = residentSpots.filter((s) => s.pose === 'sit');
-    const standSpots = residentSpots.filter((s) => s.pose === 'stand');
-    const teaSpots: Array<{ spotIdx: number; cupIdx: number }> = [];
-
-    const stdMat = (opts?: THREE.MeshStandardMaterialParameters) =>
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0.04, ...opts });
-
-    const d = new THREE.Object3D();
-    const col = new THREE.Color();
-
-    if (chairSpots.length) {
-      const chairInst = new THREE.InstancedMesh(chairGeo, stdMat({ roughness: 0.72 }), chairSpots.length);
-      chairSpots.forEach((s, i) => {
-        d.position.set(s.x, s.y, s.z);
-        d.rotation.set(0, s.yaw, 0);
-        d.scale.setScalar(1);
-        d.updateMatrix();
-        chairInst.setMatrixAt(i, d.matrix);
-        chairInst.setColorAt(i, col.setHex(s.chairHex));
-      });
-      chairInst.computeBoundingSphere();
-      scene.add(chairInst);
-    }
-
-    if (tableSpots.length) {
-      const tableInst = new THREE.InstancedMesh(tableGeo, stdMat({ roughness: 0.65 }), tableSpots.length);
-      tableSpots.forEach((s, i) => {
-        const tx = s.x + Math.sin(s.yaw) * 0.55 + Math.cos(s.yaw) * 0.42;
-        const tz = s.z + Math.cos(s.yaw) * 0.55 - Math.sin(s.yaw) * 0.42;
-        d.position.set(tx, s.y, tz);
-        d.rotation.set(0, s.yaw, 0);
-        d.scale.setScalar(1);
-        d.updateMatrix();
-        tableInst.setMatrixAt(i, d.matrix);
-        tableInst.setColorAt(i, col.setHex(0x8d5e37));
-      });
-      tableInst.computeBoundingSphere();
-      scene.add(tableInst);
-    }
-
-    if (sitSpots.length) {
-      const sitLegsInst = new THREE.InstancedMesh(sitLegsGeo, stdMat(), sitSpots.length);
-      sitSpots.forEach((s, i) => {
-        d.position.set(s.x, s.y, s.z);
-        d.rotation.set(0, s.yaw, 0);
-        d.scale.setScalar(1);
-        d.updateMatrix();
-        sitLegsInst.setMatrixAt(i, d.matrix);
-        sitLegsInst.setColorAt(i, col.setHex(s.pantsHex));
-      });
-      sitLegsInst.computeBoundingSphere();
-      scene.add(sitLegsInst);
-    }
-
-    if (standSpots.length) {
-      const standLegsInst = new THREE.InstancedMesh(standLegsGeo, stdMat(), standSpots.length);
-      standSpots.forEach((s, i) => {
-        d.position.set(s.x, s.y, s.z);
-        d.rotation.set(0, s.yaw, 0);
-        d.scale.setScalar(1);
-        d.updateMatrix();
-        standLegsInst.setMatrixAt(i, d.matrix);
-        standLegsInst.setColorAt(i, col.setHex(s.pantsHex));
-      });
-      standLegsInst.computeBoundingSphere();
-      scene.add(standLegsInst);
-    }
-
-    const torsoInst = new THREE.InstancedMesh(torsoGeo, stdMat(), N);
-    const headInst = new THREE.InstancedMesh(headGeo, stdMat({ roughness: 0.65 }), N);
-    const hairInst = new THREE.InstancedMesh(hairGeo, stdMat({ roughness: 0.72 }), N);
-    const armLInst = new THREE.InstancedMesh(armGeo, stdMat(), N);
-    const armRInst = new THREE.InstancedMesh(armGeo, stdMat(), N);
-
-    residentSpots.forEach((s, i) => {
-      const sit = s.pose === 'sit';
-      const torsoY = s.y + (sit ? 0.72 : 1.0);
-      const headY = s.y + (sit ? 1.14 : 1.42);
-      const armY = s.y + (sit ? 0.96 : 1.24);
-      const cc = Math.cos(s.yaw);
-      const ss = Math.sin(s.yaw);
-
-      d.position.set(s.x, torsoY, s.z);
-      d.rotation.set(0, s.yaw, 0);
-      d.scale.setScalar(1);
-      d.updateMatrix();
-      torsoInst.setMatrixAt(i, d.matrix);
-      torsoInst.setColorAt(i, col.setHex(s.shirtHex));
-
-      d.position.set(s.x, headY, s.z);
-      d.updateMatrix();
-      headInst.setMatrixAt(i, d.matrix);
-      headInst.setColorAt(i, col.setHex(s.skinHex));
-
-      d.position.set(s.x, headY + 0.03, s.z);
-      d.updateMatrix();
-      hairInst.setMatrixAt(i, d.matrix);
-      hairInst.setColorAt(i, col.setHex(s.hairHex));
-
-      d.position.set(s.x - 0.23 * cc, armY, s.z + 0.23 * ss);
-      d.rotation.set(sit ? -0.58 : -0.15, s.yaw, 0, 'YXZ');
-      d.updateMatrix();
-      armLInst.setMatrixAt(i, d.matrix);
-      armLInst.setColorAt(i, col.setHex(s.shirtHex));
-
-      d.position.set(s.x + 0.23 * cc, armY, s.z - 0.23 * ss);
-      d.rotation.set(sit ? -0.68 : -0.15, s.yaw, 0, 'YXZ');
-      d.updateMatrix();
-      armRInst.setMatrixAt(i, d.matrix);
-      armRInst.setColorAt(i, col.setHex(s.shirtHex));
-
-      if (s.hasTea) {
-        teaSpots.push({ spotIdx: i, cupIdx: teaSpots.length });
-      }
-    });
-
-    let teaInst: THREE.InstancedMesh | null = null;
-    if (teaSpots.length) {
-      teaInst = new THREE.InstancedMesh(
-        teaGeo,
-        new THREE.MeshStandardMaterial({
-          color: 0xc2591b,
-          emissive: 0x3b1704,
-          roughness: 0.2,
-          metalness: 0.1,
-        }),
-        teaSpots.length
-      );
-      teaSpots.forEach(({ spotIdx, cupIdx }) => {
-        const s = residentSpots[spotIdx];
-        const sit = s.pose === 'sit';
-        const armY = s.y + (sit ? 0.96 : 1.24);
-        const cc = Math.cos(s.yaw);
-        const ss = Math.sin(s.yaw);
-        d.position.set(s.x + 0.23 * cc + ss * 0.26, armY - 0.3, s.z - 0.23 * ss + cc * 0.26);
-        d.rotation.set(0, 0, 0);
-        d.scale.setScalar(1);
-        d.updateMatrix();
-        teaInst!.setMatrixAt(cupIdx, d.matrix);
-      });
-      teaInst.computeBoundingSphere();
-      scene.add(teaInst);
-    }
-
-    [torsoInst, headInst, hairInst, armLInst, armRInst].forEach((m) => {
-      m.computeBoundingSphere();
-      scene.add(m);
-    });
-
-    const spotToTea = new Int32Array(N).fill(-1);
-    teaSpots.forEach(({ spotIdx, cupIdx }) => {
-      spotToTea[spotIdx] = cupIdx;
-    });
-
-    let clock = 0;
-    const dummy = new THREE.Object3D();
-    const handLocal = new THREE.Vector3(0, -0.4, 0.03);
-    const armQuat = new THREE.Quaternion();
-    const armEuler = new THREE.Euler(0, 0, 0, 'YXZ');
-    const handWorld = new THREE.Vector3();
-
-    livingUpdateFn = (dt: number, px: number, pz: number) => {
-      clock += dt;
-      let anyNear = false;
-      let anyTea = false;
-
-      for (let i = 0; i < N; i++) {
-        const s = residentSpots[i];
-        if (Math.abs(s.x - px) > 90 || Math.abs(s.z - pz) > 90) continue;
-        anyNear = true;
-
-        const sit = s.pose === 'sit';
-        const headY = s.y + (sit ? 1.14 : 1.42);
-        const armY = s.y + (sit ? 0.96 : 1.24);
-        const cc = Math.cos(s.yaw);
-        const ss = Math.sin(s.yaw);
-
-        // Gentle conversational head turn & nod
-        const turn = Math.sin(clock * s.talkSpeed + s.phase) * 0.22;
-        const nod = Math.sin(clock * 2.2 + s.phase) * 0.07;
-        dummy.position.set(s.x, headY, s.z);
-        dummy.rotation.set(nod, s.yaw + turn, 0, 'YXZ');
-        dummy.updateMatrix();
-        headInst.setMatrixAt(i, dummy.matrix);
-
-        dummy.position.set(s.x, headY + 0.03, s.z);
-        dummy.updateMatrix();
-        hairInst.setMatrixAt(i, dummy.matrix);
-
-        // Left arm conversational hand gesture
-        const gest = (sit ? -0.58 : -0.15) + Math.sin(clock * s.talkSpeed * 1.35 + s.phase) * 0.24;
-        dummy.position.set(s.x - 0.23 * cc, armY, s.z + 0.23 * ss);
-        dummy.rotation.set(gest, s.yaw, 0, 'YXZ');
-        dummy.updateMatrix();
-        armLInst.setMatrixAt(i, dummy.matrix);
-
-        // Right arm tea-sipping wave + hand-held amber tea glass
-        const sipWave = s.hasTea ? Math.pow(Math.max(0, Math.sin(clock * 0.55 + s.phase)), 6) : 0;
-        const rAng = (sit ? -0.68 : -0.15) - sipWave * 0.72;
-        const shX = s.x + 0.23 * cc;
-        const shZ = s.z - 0.23 * ss;
-        dummy.position.set(shX, armY, shZ);
-        dummy.rotation.set(rAng, s.yaw, 0, 'YXZ');
-        dummy.updateMatrix();
-        armRInst.setMatrixAt(i, dummy.matrix);
-
-        const cupIdx = spotToTea[i];
-        if (teaInst && cupIdx >= 0) {
-          anyTea = true;
-          armEuler.set(rAng, s.yaw, 0, 'YXZ');
-          armQuat.setFromEuler(armEuler);
-          handWorld.copy(handLocal).applyQuaternion(armQuat);
-          dummy.position.set(shX + handWorld.x, armY + handWorld.y, shZ + handWorld.z);
-          dummy.rotation.set(0, s.yaw, 0);
-          dummy.updateMatrix();
-          teaInst.setMatrixAt(cupIdx, dummy.matrix);
-        }
-      }
-
-      if (anyNear) {
-        headInst.instanceMatrix.needsUpdate = true;
-        hairInst.instanceMatrix.needsUpdate = true;
-        armLInst.instanceMatrix.needsUpdate = true;
-        armRInst.instanceMatrix.needsUpdate = true;
-        if (teaInst && anyTea) teaInst.instanceMatrix.needsUpdate = true;
-      }
-    };
   }
 
   function buildTrafficSignals() {
@@ -4872,7 +3707,7 @@ export function createWorldManager(scene: THREE.Scene) {
     const poleMat = mat(0x1e2530, { metalness: 0.55, roughness: 0.4 });
     const collarMat = mat(0xf59e0b, { roughness: 0.45 });
     const boxMat = mat(0x11161d, { roughness: 0.65 });
-    const stopLineMat = mat(0xf1f5f9, { roughness: 0.85 });
+    const stopLineMat = mat(0xffffff, { roughness: 0.7 });
     const postGeo = new THREE.CylinderGeometry(0.11, 0.14, 5.2, 8);
     const collarGeo = new THREE.CylinderGeometry(0.155, 0.155, 0.55, 8);
     const armGeo = new THREE.BoxGeometry(2.3, 0.13, 0.13);
@@ -5036,8 +3871,16 @@ export function createWorldManager(scene: THREE.Scene) {
     if (type === 'peugeot') {
       return vehicleBuilder.buildPeugeot(rpick([0x285673, 0x6b2025, 0xc5b28e, 0x244f38]));
     }
-    if (type === 'micro') return vehicleBuilder.buildMicro(0xf0ede6, rpick([0x174a8c, 0x9b2226, 0x166534]));
+    if (type === 'micro') {
+      // Realistic white / ivory microbus bodies, each with its own bold colour stripe
+      const body = rpick([0xf3f0e8, 0xece7db, 0xf8f6ef, 0xded9cb, 0xf0ecdf]);
+      const stripe = rpick([0x174a8c, 0x1d4ed8, 0x9b2226, 0xc2410c, 0x166534, 0x0e7490, 0x6d28d9, 0xb45309]);
+      return vehicleBuilder.buildMicro(body, stripe);
+    }
     if (type === 'moto') return vehicleBuilder.buildMoto();
+    if (type === 'pickup') {
+      return vehicleBuilder.buildPickup(rpick([0xf2f2f2, 0xeceff3, 0xd8dde2, 0xdfe3e8, 0xcfd6dd]));
+    }
     return vehicleBuilder.buildTuk();
   }
 
@@ -5052,6 +3895,7 @@ export function createWorldManager(scene: THREE.Scene) {
       'gclass',
       'peugeot',
       'micro',
+      'pickup',
       'tuk',
       'moto',
       'moto',
@@ -5076,7 +3920,14 @@ export function createWorldManager(scene: THREE.Scene) {
           obj.castShadow = false;
         }
       });
-      const cruise = type === 'mercedes' || type === 'gclass' ? rr(9.5, 13) : rr(7.5, 11);
+      // Per-vehicle cruising speed so the traffic flows naturally with varied, sensible speeds
+      const baseSpeed =
+        type === 'mercedes' || type === 'gclass'
+          ? rr(9.5, 13)
+          : type === 'moto' || type === 'tuk'
+            ? rr(6.2, 9.2)
+            : rr(7.5, 11);
+      const cruise = baseSpeed * rr(0.86, 1.12);
       const root = new THREE.Group();
       root.position.set(x, 0, z);
       root.rotation.y =
@@ -5111,17 +3962,18 @@ export function createWorldManager(scene: THREE.Scene) {
         spinY: 0,
         spinZ: 0,
         respawnTimer: 0,
-        stuckTime: 0,
       });
     };
 
-    // 1. Main highway traffic (strictly inside driving lanes, clear of parked cars & sidewalks)
-    const mainCarsPerLane = 36;
+    // 1. Main highway traffic (two clearly-separated lanes per direction, strictly inside the
+    //    carriageway, clear of the parked cars & sidewalks, evenly spaced around the loop)
+    const mainCarsPerLane = 28;
     [1, -1].forEach((dir) => {
       for (let index = 0; index < mainCarsPerLane; index++) {
         const type = rpick<VehicleType>(pool);
-        const x = -NPC_WRAP_X + (dir > 0 ? 37 : 20) + (index * NPC_LAP) / mainCarsPerLane + rr(-5, 5);
-        const offset = index % 2 ? 2.2 : 5.0;
+        // Evenly spaced starts with gentle jitter keep a safe following distance between cars
+        const x = -NPC_WRAP_X + (dir > 0 ? 37 : 20) + (index * NPC_LAP) / mainCarsPerLane + rr(-4, 4);
+        const offset = index % 2 ? 2.4 : 5.2; // inner lane / outer lane — distinct, both within ±9
         const z = dir * offset;
         addNpcOnRoute(type, 'x', x, z, -NPC_WRAP_X, NPC_WRAP_X, dir, true, offset);
       }
@@ -5129,23 +3981,17 @@ export function createWorldManager(scene: THREE.Scene) {
 
     // 2. Cars driving on streets BETWEEN THE HOUSES & across bridges (right-hand lane!)
     const nsHouseStreets: Array<{ x: number; min: number; max: number }> = [
-      { x: -1450, min: -335, max: 355 },
-      { x: -1100, min: -335, max: 355 },
-      { x: -960, min: -335, max: 355 },
-      { x: -780, min: -335, max: 355 },
-      { x: -550, min: -335, max: 355 },
-      { x: -420, min: -335, max: 355 },
-      { x: -152, min: -335, max: 250 }, // شارع كوبري العمدة وسوق السماعنة
-      { x: -90, min: -335, max: 250 },  // شارع كوبري الوحدة
-      { x: 20, min: -335, max: 355 },   // شارع كوبري السماعنة وكوبري بحر البقر الرئيسي
-      { x: 110, min: -335, max: 250 },  // شارع كوبري المدارس
+      { x: -780, min: -244, max: 244 },
+      { x: -550, min: -244, max: 244 },
+      { x: -420, min: -244, max: 320 }, // crosses Bahr El-Baqar West Bridge
+      { x: -152, min: -244, max: 244 }, // شارع كوبري العمدة وسوق السماعنة
+      { x: -90, min: -244, max: 244 },  // شارع كوبري الوحدة
+      { x: 20, min: -244, max: 320 },   // شارع كوبري السماعنة وكوبري بحر البقر الرئيسي
+      { x: 110, min: -244, max: 244 },  // شارع كوبري المدارس
       { x: 164, min: -244, max: -8 },   // شارع كوبري الحصنة
-      { x: 420, min: -335, max: 355 },
-      { x: 550, min: -335, max: 355 },
-      { x: 780, min: -335, max: 355 },
-      { x: 960, min: -335, max: 355 },
-      { x: 1100, min: -335, max: 355 },
-      { x: 1450, min: -335, max: 355 },
+      { x: 420, min: -244, max: 320 },  // crosses Bahr El-Baqar East Bridge
+      { x: 550, min: -244, max: 244 },
+      { x: 780, min: -244, max: 244 },
     ];
     nsHouseStreets.forEach((st, idx) => {
       for (let k = 0; k < 2; k++) {
@@ -5158,33 +4004,26 @@ export function createWorldManager(scene: THREE.Scene) {
     });
 
     const ewHouseStreets: Array<{ z: number; min: number; max: number }> = [
-      { z: 56, min: -1620, max: -255 },
-      { z: 56, min: 230, max: 1620 },
-      { z: -66, min: -1620, max: -255 },
-      { z: -66, min: 230, max: 1620 },
-      { z: 140, min: -1420, max: 1420 },
-      { z: 200, min: -1420, max: 1420 },
-      { z: -205, min: -1420, max: 1420 },
-      { z: 260, min: -1440, max: 1440 },
-      { z: -260, min: -1440, max: 1440 },
-      { z: 365, min: -1420, max: 1420 },
-      { z: -345, min: -1420, max: 1420 },
-      { z: 428, min: -720, max: 720 }, // طريق الكورنيش وشاطئ السماعنة
+      { z: 56, min: -1080, max: -255 },
+      { z: 56, min: 230, max: 1080 },
+      { z: -66, min: -1080, max: -255 },
+      { z: -66, min: 230, max: 1080 },
+      { z: 140, min: -760, max: 760 },
+      { z: 200, min: -760, max: 760 },
+      { z: -205, min: -760, max: 760 },
+      { z: 260, min: -780, max: 780 },
+      { z: -260, min: -780, max: 780 },
     ];
     ewHouseStreets.forEach((st) => {
       const span = Math.max(40, st.max - st.min - 70);
-      const carCount = span > 1800 ? 4 : 3;
-      for (let k = 0; k < carCount; k++) {
+      for (let k = 0; k < 3; k++) {
         const dir = k % 2 === 0 ? 1 : -1;
         const laneOffset = 2.1;
         const laneZ = st.z + dir * laneOffset;
-        const x = st.min + 35 + ((k + 0.5) * span) / carCount + rr(-10, 10);
+        const x = st.min + 35 + ((k + 0.5) * span) / 3 + rr(-10, 10);
         addNpcOnRoute(rpick(pool), 'x', x, laneZ, st.min, st.max, dir, false, laneOffset);
       }
     });
-    // Coastal taxi / microbus shuttle along طريق الكورنيش وصلة شارع كوبري السماعنة (x = 20)
-    addNpcOnRoute('taxi', 'z', 20 - 2.1, 392, 355, 422, 1, false, 2.1);
-    addNpcOnRoute('micro', 'z', 20 + 2.1, 412, 355, 422, -1, false, 2.1);
   }
 
   function spawnParked() {
@@ -5196,7 +4035,7 @@ export function createWorldManager(scene: THREE.Scene) {
       [164, -134, -6],
     ];
     const avoid = [0, 56, -66, 140, -34, -130, -151];
-    const pool: VehicleType[] = ['taxi', 'mercedes', 'mercedes', 'gclass', 'peugeot', 'micro', 'tuk', 'moto'];
+    const pool: VehicleType[] = ['taxi', 'mercedes', 'mercedes', 'gclass', 'peugeot', 'micro', 'pickup', 'tuk', 'moto'];
     V.forEach(([sx, z0, z1]) => {
       [-1, 1].forEach((side) => {
         for (let z = z0 + 12; z < z1 - 8; z += rr(12, 17)) {
@@ -5238,10 +4077,7 @@ export function createWorldManager(scene: THREE.Scene) {
 
     for (let x = -MAIN_ROAD_END + 20; x < MAIN_ROAD_END - 20; x += rr(15, 22)) {
       if (
-        [
-          ...SIDE_X,
-          -1450, -1100, -960, -780, -660, -550, -420, -345, -285, -152, 310, 420, 550, 660, 780, 960, 1100, 1450,
-        ].some((s) => Math.abs(x - s) < 12) ||
+        [...SIDE_X, -152, -285, -780, -550, -420, 420, 550, 780].some((s) => Math.abs(x - s) < 12) ||
         BRIDGES.some((b) => Math.abs(x - b.x) < 12) ||
         Math.abs(x + 70) < 12 ||
         R() < 0.34
@@ -5332,23 +4168,23 @@ export function createWorldManager(scene: THREE.Scene) {
     };
 
     // Pedestrians strictly walk on SIDEWALKS ("الرصيف") off the asphalt lanes!
-    const junctions = [-1450, -1100, -960, -780, -660, -550, -420, -345, -285, -235, -152, ...SIDE_X, 205, 310, 420, 550, 660, 780, 960, 1100, 1450];
+    const junctions = [-780, -550, -420, -285, -235, -152, ...SIDE_X, 205, 420, 550, 780];
     junctions.slice(1).forEach((end, index) => {
-      walkway(true, 10.25, junctions[index] + 6.5, end - 6.5, 22);
-      walkway(true, -9.95, junctions[index] + 6.5, end - 6.5, 26);
+      walkway(true, 10.25, junctions[index] + 6.5, end - 6.5, 20);
+      walkway(true, -9.95, junctions[index] + 6.5, end - 6.5, 24);
     });
     // Sidewalk pedestrians along N-S village streets (asphalt width 11 -> +/-5.5, sidewalk +/-6.25)
-    [-1100, -550, -420, -152, -90, 20, 110, 420, 550, 1100].forEach((sx) => {
-      walkway(false, sx - 6.25, -250, 250, 26);
-      walkway(false, sx + 6.25, -250, 250, 28);
+    [-550, -420, -152, -90, 20, 110, 420, 550].forEach((sx) => {
+      walkway(false, sx - 6.25, -230, 230, 24);
+      walkway(false, sx + 6.25, -230, 230, 26);
     });
     // Sidewalks along E-W neighborhood cross streets (z=56, z=-66, z=140, z=200)
-    walkway(true, 56 + 6.1, -1350, -255, 30);
-    walkway(true, 56 + 6.1, 235, 1350, 30);
-    walkway(true, -66 - 6.1, -1350, -255, 32);
-    walkway(true, -66 - 6.1, 235, 1350, 32);
-    walkway(true, 146.3, -950, 950, 25);
-    walkway(true, 206.3, -950, 950, 30);
+    walkway(true, 56 + 6.1, -950, -255, 28);
+    walkway(true, 56 + 6.1, 235, 950, 28);
+    walkway(true, -66 - 6.1, -950, -255, 30);
+    walkway(true, -66 - 6.1, 235, 950, 30);
+    walkway(true, 146.3, -520, 520, 22);
+    walkway(true, 206.3, -520, 520, 28);
 
     // 2. Worshippers actively walking INTO & OUT OF every Mosque's open doorway + Congregation Praying INSIDE every Mosque!
     mosqueInfos.forEach((m, mi) => {
@@ -6103,6 +4939,7 @@ export function createWorldManager(scene: THREE.Scene) {
     parkedBikes,
     NPCS,
     pedestrians,
+    beachVisitors,
     trafficSignals,
     train,
     vehicleBuilder,
@@ -6119,46 +4956,6 @@ export function createWorldManager(scene: THREE.Scene) {
     updateMarketShoppers,
     updateMosqueAndFarmWorkers,
     updatePitchMatches,
-    updateLivingResidents: (dt: number, px: number, pz: number) => {
-      if (livingUpdateFn) livingUpdateFn(dt, px, pz);
-    },
-    updateSeaAndBoats: (dt: number, px: number, pz: number) => {
-      const t = windTime.value;
-      if (seaFoamMesh) {
-        seaFoamMesh.position.z = 479.3 + Math.sin(t * 1.45) * 1.35;
-        const fMat = seaFoamMesh.material as THREE.MeshBasicMaterial;
-        fMat.opacity = 0.52 + 0.32 * (0.5 + 0.5 * Math.sin(t * 1.45 + 0.6));
-      }
-      const nearCoast = pz > 180;
-      for (let i = 0; i < seaVessels.length; i++) {
-        const v = seaVessels[i];
-        v.x += v.dir * v.speed * dt;
-        if (v.x > v.limitX) v.x = -v.limitX;
-        else if (v.x < -v.limitX) v.x = v.limitX;
-        const vis = nearCoast && Math.abs(v.x - px) < 920;
-        v.root.visible = vis;
-        if (vis) {
-          v.root.position.set(v.x, 0.08 + Math.sin(t * 1.55 + v.phase) * v.bobAmp, v.z);
-          v.root.rotation.x = Math.sin(t * 1.35 + v.phase) * v.rollAmp;
-          v.root.rotation.z = Math.cos(t * 1.15 + v.phase) * (v.rollAmp * 0.6);
-        }
-      }
-    },
-    setWindowGlow: (night: boolean, raining: boolean) => {
-      const intensity = night ? 1.15 : raining ? 0.7 : 0.28;
-      facadeMatCache.forEach((m) => {
-        m.emissiveIntensity = intensity;
-      });
-      const roomInt = night ? 0.28 : raining ? 0.16 : 0.08;
-      if (innerRoomMatHouse) innerRoomMatHouse.emissiveIntensity = roomInt;
-      if (innerRoomMatMosque) innerRoomMatMosque.emissiveIntensity = roomInt * 1.15;
-    },
-    setWetAsphalt: (wet: boolean) => {
-      if (!asphaltMat) return;
-      asphaltMat.roughness = wet ? 0.18 : 0.68;
-      asphaltMat.metalness = wet ? 0.36 : 0.08;
-      asphaltMat.envMapIntensity = wet ? 1.55 : 1.0;
-      asphaltMat.needsUpdate = true;
-    },
+    updateBeachVisitors,
   };
 }

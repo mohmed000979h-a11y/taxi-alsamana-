@@ -44,8 +44,6 @@ const STREET_LABELS: Array<{ x: number; z: number; name: string; minZoom: number
   { x: -120, z: 0, name: 'طريق السماعنة الرئيسي', minZoom: 1.35 },
   { x: 340, z: 0, name: 'طريق فاقوس — السماعنة', minZoom: 1.35 },
   { x: -460, z: 0, name: 'طريق مدخل السماعنة', minZoom: 1.35 },
-  { x: -1150, z: 0, name: 'طريق الغرب السريع — السماعنة', minZoom: 1.35 },
-  { x: 1150, z: 0, name: 'طريق فاقوس الممدود', minZoom: 1.35 },
   { x: -152, z: 72, name: 'شارع كوبري العمدة', minZoom: 1.45 },
   { x: -90, z: 92, name: 'شارع كوبري الوحدة', minZoom: 1.6 },
   { x: 20, z: 68, name: 'شارع كوبري السماعنة', minZoom: 1.45 },
@@ -55,11 +53,6 @@ const STREET_LABELS: Array<{ x: number; z: number; name: string; minZoom: number
   { x: -420, z: 200, name: 'طريق بحر البقر الغربي', minZoom: 1.5 },
   { x: -340, z: 56, name: 'شارع الحي الغربي', minZoom: 1.8 },
   { x: 360, z: -66, name: 'شارع الحي الشرقي', minZoom: 1.8 },
-  { x: -660, z: 112, name: 'حارة الهدى', minZoom: 2.0 },
-  { x: 1100, z: 260, name: 'عزبة النخيل', minZoom: 1.6 },
-  { x: 0, z: 365, name: 'الدائري القبلي الجديد', minZoom: 1.5 },
-  { x: 0, z: -345, name: 'الدائري البحري الجديد', minZoom: 1.5 },
-  { x: -160, z: 428, name: 'طريق الكورنيش وشاطئ البحر', minZoom: 1.35 },
 ];
 
 export class RealisticMapRenderer {
@@ -239,18 +232,6 @@ export class RealisticMapRenderer {
     g.lineWidth = 2;
     g.strokeRect(tx(-208), tz(-48), 406 * scaleX, 216 * scaleZ);
 
-    // 3b. Golden Sand Beach & Huge Turquoise Sea along the Southern Coastline
-    g.fillStyle = '#e6c882';
-    g.fillRect(0, tz(436), w, 46 * scaleZ);
-    g.fillStyle = '#caa65d';
-    g.fillRect(0, tz(477), w, 6 * scaleZ);
-    const seaGrad = g.createLinearGradient(0, tz(480), 0, h);
-    seaGrad.addColorStop(0, '#2dd4bf');
-    seaGrad.addColorStop(0.28, '#0ea5c6');
-    seaGrad.addColorStop(1, '#035e96');
-    g.fillStyle = seaGrad;
-    g.fillRect(0, tz(480), w, Math.max(0, h - tz(480)));
-
     // 4. Palms & Trees Canopy Dots with Soft Shadows (backdrop layer)
     g.fillStyle = 'rgba(18, 34, 14, 0.3)';
     for (const p of this.palms) {
@@ -383,78 +364,6 @@ export class RealisticMapRenderer {
       }
     }
 
-    // El-Hosna Bridge Terminal Plaza (موقف كوبري الحصنة)
-    if (215 >= visMinX && 177 <= visMaxX && 39 >= visMinZ && 10 <= visMaxZ) {
-      const tx0 = tx(179);
-      const tz0 = tz(11);
-      const tww = 34 * scaleX;
-      const tdd = 26 * scaleZ;
-      g.fillStyle = '#282d33';
-      g.fillRect(tx0, tz0, tww, tdd);
-      g.strokeStyle = '#ffc928';
-      g.lineWidth = 2;
-      g.strokeRect(tx0, tz0, tww, tdd);
-      g.fillStyle = '#14532d';
-      g.fillRect(tx(185), tz(31.5), 18 * scaleX, Math.max(3, 4.4 * scaleZ));
-      g.fillRect(tx(207.8), tz(15.2), Math.max(3, 4 * scaleX), 9.6 * scaleZ);
-    }
-
-    // Samaana Corniche Promenade, Umbrellas & Sea Waves (كورنيش وشاطئ السماعنة)
-    if (BOUND_Z >= visMinZ && 434 <= visMaxZ) {
-      g.fillStyle = '#d7ccba';
-      g.fillRect(tx(-760), tz(436), 1520 * scaleX, Math.max(3, 11 * scaleZ));
-      g.strokeStyle = '#fef08a';
-      g.lineWidth = 1.4;
-      g.strokeRect(tx(-760), tz(436), 1520 * scaleX, Math.max(3, 11 * scaleZ));
-
-      // Animated wave shimmer lines on the sea
-      g.save();
-      g.strokeStyle = 'rgba(224, 247, 255, 0.55)';
-      g.lineWidth = Math.max(1.2, 1.3 * Math.sqrt(this.zoom));
-      g.setLineDash([14, 18]);
-      g.lineDashOffset = -ctxData.animTime * 18;
-      [489, 505, 522].forEach((wz) => {
-        g.beginPath();
-        g.moveTo(0, tz(wz));
-        g.lineTo(w, tz(wz));
-        g.stroke();
-      });
-      g.restore();
-
-      // Colorful beach umbrella dots when zoomed in enough
-      const uCols = ['#ef4444', '#0284c7', '#f59e0b', '#10b981', '#e11d48'];
-      const uRad = Math.max(1.8, 1.9 * Math.sqrt(this.zoom));
-      for (let ux = -660; ux <= 660; ux += 48) {
-        if (ux < visMinX || ux > visMaxX) continue;
-        g.fillStyle = uCols[Math.abs(Math.round(ux / 48)) % uCols.length];
-        g.beginPath();
-        g.arc(tx(ux), tz(456.5), uRad, 0, Math.PI * 2);
-        g.fill();
-        g.beginPath();
-        g.arc(tx(ux + 22), tz(468.5), uRad, 0, Math.PI * 2);
-        g.fill();
-      }
-
-      // Cruising boat/ship silhouettes on the sea
-      const boatSeeds = [
-        { x0: -520, z: 504, sp: 2.8, len: 10 },
-        { x0: 110, z: 500, sp: 3.1, len: 10 },
-        { x0: -160, z: 514, sp: -2.5, len: 10 },
-        { x0: 360, z: 524, sp: -2.6, len: 14 },
-      ];
-      boatSeeds.forEach((b) => {
-        const bx = ((((b.x0 + ctxData.animTime * b.sp + 1280) % 2560) + 2560) % 2560) - 1280;
-        const px = tx(bx);
-        const py = tz(b.z);
-        if (px < -20 || px > w + 20) return;
-        g.fillStyle = '#ffffff';
-        g.strokeStyle = '#0f172a';
-        g.lineWidth = 1.1;
-        g.fillRect(px - b.len * 0.5, py - 2.5, b.len, 5);
-        g.strokeRect(px - b.len * 0.5, py - 2.5, b.len, 5);
-      });
-    }
-
     // 5. Crisp Animated Waterways (Canal, Drain & Bahr El-Baqar)
     const waterList = [
       { z: -16, w: 6, col: '#1976d2', deep: '#0d47a1', bank: '#6b5b3e' },
@@ -558,7 +467,7 @@ export class RealisticMapRenderer {
       g.fillStyle = '#3a4047';
       g.fillRect(bx - bw * 0.45, bz - bd * 0.5, bw * 0.9, bd);
     };
-    BRIDGES.forEach((b) => drawBridge(b.x, -16, b.x === 164 ? 6.4 : 4.4, 4.2));
+    BRIDGES.forEach((b) => drawBridge(b.x, -16, 4.4, 4.2));
     DRAIN_BRIDGES.forEach((b) => drawBridge(b.x, 165, 4.0, 3.2));
     BAHR_BRIDGES.forEach((b) => drawBridge(b.x, BAHR_Z, 4.9, 8.2));
 
@@ -690,42 +599,6 @@ export class RealisticMapRenderer {
       g.fillText(mk.name, mx, mz);
     }
 
-    // Prominent badge for El-Hosna Bridge Terminal at all zoom levels
-    {
-      const mx = tx(196);
-      const mz = tz(26) + Math.max(16, 15 * scaleZ);
-      if (mx >= -80 && mx <= w + 80 && mz >= 26 && mz <= h + 30) {
-        const lbl = '🚌 موقف كوبري الحصنة';
-        const tw = g.measureText(lbl).width + 14;
-        placedBoxes.push({ x0: mx - tw / 2, x1: mx + tw / 2, y0: mz - 11, y1: mz + 11 });
-        g.fillStyle = 'rgba(20, 83, 45, 0.94)';
-        g.fillRect(mx - tw / 2, mz - 11, tw, 22);
-        g.strokeStyle = '#ffc928';
-        g.lineWidth = 1.5;
-        g.strokeRect(mx - tw / 2, mz - 11, tw, 22);
-        g.fillStyle = '#fef08a';
-        g.fillText(lbl, mx, mz);
-      }
-    }
-
-    // Prominent badge for Corniche & Sea Beach at all zoom levels
-    {
-      const bx = tx(20);
-      const bz = tz(460);
-      if (bx >= -100 && bx <= w + 100 && bz >= 26 && bz <= h + 30) {
-        const lbl = '🏖️ كورنيش وشاطئ البحر';
-        const tw = g.measureText(lbl).width + 16;
-        placedBoxes.push({ x0: bx - tw / 2, x1: bx + tw / 2, y0: bz - 12, y1: bz + 12 });
-        g.fillStyle = 'rgba(14, 116, 144, 0.95)';
-        g.fillRect(bx - tw / 2, bz - 12, tw, 24);
-        g.strokeStyle = '#fef08a';
-        g.lineWidth = 1.6;
-        g.strokeRect(bx - tw / 2, bz - 12, tw, 24);
-        g.fillStyle = '#ffffff';
-        g.fillText(lbl, bx, bz);
-      }
-    }
-
     g.font = '800 12px ' + FONT;
     [-340, 200].forEach((rx) => {
       const bx = tx(rx);
@@ -784,7 +657,7 @@ export class RealisticMapRenderer {
     });
     g.restore();
 
-    // Dashed GPS guidance line to marked pin (or active mission target)
+    // Thick glowing route line from the taxi to the marked pin (Waypoint) or active mission target
     const pin = ctxData.selectedPin;
     const goal =
       ctxData.missionState === 'toPickup'
@@ -792,41 +665,41 @@ export class RealisticMapRenderer {
         : ctxData.missionState === 'toDest'
           ? ctxData.dest
           : null;
-
-    if (pin) {
-      const x1 = tx(ctxData.playerX);
-      const y1 = tz(ctxData.playerZ);
-      const x2 = tx(pin.x);
-      const y2 = tz(pin.z);
+    const target = pin ?? goal;
+    if (target) {
+      const x0 = tx(ctxData.playerX);
+      const y0 = tz(ctxData.playerZ);
+      const x1 = tx(target.x);
+      const y1 = tz(target.z);
+      const core = pin ? '#ff2b2b' : ctxData.missionState === 'toPickup' ? '#2ee66b' : '#ff6b6b';
       g.save();
       g.lineCap = 'round';
       g.lineJoin = 'round';
-      // Crisp white outer casing so the thick red route pops on every map surface
-      g.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-      g.lineWidth = 9.5;
+      // soft outer glow
+      g.strokeStyle = pin ? 'rgba(255, 210, 40, 0.38)' : core;
+      g.globalAlpha = pin ? 1 : 0.28;
+      g.lineWidth = 16;
       g.beginPath();
-      g.moveTo(x1, y1);
-      g.lineTo(x2, y2);
+      g.moveTo(x0, y0);
+      g.lineTo(x1, y1);
       g.stroke();
-
-      // Thick bold bright-red route line
-      g.strokeStyle = '#ff1a1a';
-      g.lineWidth = 6.2;
+      g.globalAlpha = 1;
+      // animated dashed core
+      g.strokeStyle = core;
+      g.lineWidth = 7;
+      g.setLineDash([20, 11]);
+      g.lineDashOffset = -ctxData.animTime * 42;
       g.beginPath();
-      g.moveTo(x1, y1);
-      g.lineTo(x2, y2);
+      g.moveTo(x0, y0);
+      g.lineTo(x1, y1);
       g.stroke();
-      g.restore();
-    } else if (goal) {
-      g.save();
-      g.lineCap = 'round';
-      g.strokeStyle = ctxData.missionState === 'toPickup' ? '#2ee66b' : '#ff2e2e';
-      g.lineWidth = 4.2;
-      g.setLineDash([10, 6]);
-      g.lineDashOffset = -ctxData.animTime * 24;
+      // bright inner highlight
+      g.setLineDash([]);
+      g.strokeStyle = pin ? '#ffe066' : '#ffffff';
+      g.lineWidth = 2.4;
       g.beginPath();
-      g.moveTo(tx(ctxData.playerX), tz(ctxData.playerZ));
-      g.lineTo(tx(goal.x), tz(goal.z));
+      g.moveTo(x0, y0);
+      g.lineTo(x1, y1);
       g.stroke();
       g.restore();
     }
@@ -935,7 +808,13 @@ export class RealisticMapRenderer {
     LOCS.forEach((p) => {
       if (p.market || /بنزينة/.test(p.n)) return;
       const isMarked = Boolean(pin && Math.hypot(p.x - pin.x, p.z - pin.z) < 2);
-      const dotColor = isMarked ? '#ff1a1a' : p.category === 'family' ? '#ffc928' : 'rgba(255,255,255,0.92)';
+      const dotColor = isMarked
+        ? '#38bdf8'
+        : p.category === 'family'
+          ? '#ffc928'
+          : p.category === 'landmark'
+            ? '#2ee6ff'
+            : 'rgba(255,255,255,0.92)';
       drawPointAndName(p.x, p.z, p.n, dotColor, p.category === 'family', isMarked);
     });
     for (let i = 0; i < this.bldgs.length; i++) {
@@ -961,19 +840,19 @@ export class RealisticMapRenderer {
       const pulse = 14 + Math.sin(ctxData.animTime * 5.5) * 4;
 
       g.save();
-      g.strokeStyle = 'rgba(239, 68, 68, 0.9)';
+      g.strokeStyle = 'rgba(56, 189, 248, 0.85)';
       g.lineWidth = 3;
       g.beginPath();
       g.arc(mx, my, pulse, 0, Math.PI * 2);
       g.stroke();
 
-      g.strokeStyle = 'rgba(255, 201, 40, 0.95)';
-      g.lineWidth = 2.2;
+      g.strokeStyle = 'rgba(255, 201, 40, 0.9)';
+      g.lineWidth = 2;
       g.beginPath();
       g.arc(mx, my, pulse + 6, 0, Math.PI * 2);
       g.stroke();
 
-      g.strokeStyle = '#ffc928';
+      g.strokeStyle = '#38bdf8';
       g.lineWidth = 2;
       [
         [-22, 0, -12, 0],
@@ -987,8 +866,8 @@ export class RealisticMapRenderer {
         g.stroke();
       });
 
-      g.fillStyle = '#ef4444';
-      g.strokeStyle = '#ffc928';
+      g.fillStyle = '#0ea5e9';
+      g.strokeStyle = '#ffffff';
       g.lineWidth = 2.5;
       g.beginPath();
       g.moveTo(mx, my - 2);
@@ -1009,12 +888,12 @@ export class RealisticMapRenderer {
       const bw = g.measureText(labelTxt).width + 18;
       const bx = Math.max(bw / 2 + 10, Math.min(w - bw / 2 - 10, mx));
       const by = Math.max(54, my - 52);
-      g.fillStyle = 'rgba(18, 12, 8, 0.94)';
+      g.fillStyle = 'rgba(10, 20, 32, 0.94)';
       g.fillRect(bx - bw / 2, by - 14, bw, 28);
-      g.strokeStyle = '#ffc928';
-      g.lineWidth = 1.8;
+      g.strokeStyle = '#38bdf8';
+      g.lineWidth = 1.6;
       g.strokeRect(bx - bw / 2, by - 14, bw, 28);
-      g.fillStyle = '#fef08a';
+      g.fillStyle = '#e0f2fe';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(labelTxt, bx, by);
@@ -1225,23 +1104,6 @@ export class RealisticMapRenderer {
       g.strokeRect(mk.cx - mk.w / 2, mk.cz - mk.d / 2, mk.w, mk.d);
     }
 
-    // El-Hosna Bridge Terminal yard on minimap
-    g.fillStyle = '#282d33';
-    g.fillRect(179, 11, 34, 26);
-    g.strokeStyle = '#ffc928';
-    g.lineWidth = 1.5;
-    g.strokeRect(179, 11, 34, 26);
-
-    // Golden Beach, Corniche Promenade & Turquoise Sea on Minimap
-    g.fillStyle = '#e6c882';
-    g.fillRect(-MAIN_ROAD_END, 436, MAIN_ROAD_LENGTH, 46);
-    g.fillStyle = '#d7ccba';
-    g.fillRect(-760, 436, 1520, 11);
-    g.fillStyle = '#2dd4bf';
-    g.fillRect(-MAIN_ROAD_END, 480, MAIN_ROAD_LENGTH, 12);
-    g.fillStyle = '#0ea5c6';
-    g.fillRect(-MAIN_ROAD_END, 492, MAIN_ROAD_LENGTH, 450);
-
     g.fillStyle = '#1e88e5';
     g.fillRect(-MAIN_ROAD_END, -19, MAIN_ROAD_LENGTH, 6);
     g.fillStyle = '#2196f3';
@@ -1291,8 +1153,10 @@ export class RealisticMapRenderer {
     LOCS.forEach((l) => {
       if (/بنزينة/.test(l.n)) return;
       if (Math.abs(l.x - ctxData.playerX) > 165 || Math.abs(l.z - ctxData.playerZ) > 165) return;
+      g.fillStyle =
+        l.category === 'landmark' ? '#2ee6ff' : l.category === 'family' ? '#ffc928' : 'rgba(255,255,255,.85)';
       g.beginPath();
-      g.arc(l.x, l.z, l.market ? 4 : 2.8, 0, Math.PI * 2);
+      g.arc(l.x, l.z, l.market ? 4 : l.category === 'landmark' ? 3.6 : 2.8, 0, Math.PI * 2);
       g.fill();
     });
     g.restore();
@@ -1306,21 +1170,15 @@ export class RealisticMapRenderer {
     LOCS.forEach((l) => {
       const dx = l.x - ctxData.playerX;
       const dz = l.z - ctxData.playerZ;
-      const isTerminal = l.n === 'موقف كوبري الحصنة';
-      const isBeach = l.n === 'كورنيش وشاطئ البحر' || l.n === 'شاطئ السماعنة الغربي';
-      if (Math.hypot(dx, dz) > (isBeach ? 175 : isTerminal ? 145 : 115)) return;
+      if (Math.hypot(dx, dz) > 115) return;
       const sx = (-dx * cMin + dz * sMin) * MSC;
       const sy = -(dx * sMin + dz * cMin) * MSC;
       if (Math.hypot(sx, sy) > MR - 24) return;
       const lbl = l.n.replace(' — السماعنة', '');
-      g.strokeStyle = isBeach
-        ? 'rgba(14, 116, 144, 0.96)'
-        : isTerminal
-          ? 'rgba(20, 83, 45, 0.95)'
-          : 'rgba(8, 16, 24, 0.92)';
+      g.strokeStyle = 'rgba(8, 16, 24, 0.92)';
       g.lineWidth = 4;
       g.strokeText(lbl, MR + sx, MR + sy - 11);
-      g.fillStyle = isBeach ? '#fef08a' : isTerminal ? '#ffc928' : l.category === 'family' ? '#fde68a' : '#e2e8f0';
+      g.fillStyle = l.category === 'family' ? '#fde68a' : '#e2e8f0';
       g.fillText(lbl, MR + sx, MR + sy - 11);
     });
     g.restore();
@@ -1328,99 +1186,84 @@ export class RealisticMapRenderer {
     const drawBeaconOnMinimap = (wx: number, wz: number, col: string, isPin: boolean) => {
       const dx = wx - ctxData.playerX;
       const dz = wz - ctxData.playerZ;
-      const worldDist = Math.round(Math.hypot(dx, dz));
       const c = Math.cos(ctxData.playerTh);
       const s = Math.sin(ctxData.playerTh);
       const sx = (-dx * c + dz * s) * MSC;
       const sy = -(dx * s + dz * c) * MSC;
       const dist = Math.hypot(sx, sy);
-
-      if (isPin) {
-        const endX = dist > MR - 20 ? MR + (sx * (MR - 22)) / dist : MR + sx;
-        const endY = dist > MR - 20 ? MR + (sy * (MR - 22)) / dist : MR + sy;
-        g.save();
-        g.lineCap = 'round';
-        g.lineJoin = 'round';
-        // Crisp white outer casing + thick bold bright-red line (scaled for 344px minimap canvas)
-        g.strokeStyle = 'rgba(255, 255, 255, 0.94)';
-        g.lineWidth = 11.5;
-        g.beginPath();
-        g.moveTo(MR, MR);
-        g.lineTo(endX, endY);
-        g.stroke();
-
-        g.strokeStyle = '#ff1a1a';
-        g.lineWidth = 7.5;
-        g.beginPath();
-        g.moveTo(MR, MR);
-        g.lineTo(endX, endY);
-        g.stroke();
-        g.restore();
-      }
-
       if (dist > MR - 18) {
-        const k = (MR - 22) / dist;
+        const k = (MR - 18) / dist;
         const px = MR + sx * k;
         const py = MR + sy * k;
         g.save();
         g.translate(px, py);
         g.rotate(Math.atan2(sy, sx));
         g.fillStyle = col;
-        g.strokeStyle = isPin ? '#ffffff' : '#000';
-        g.lineWidth = isPin ? 4.2 : 3.2;
+        g.strokeStyle = '#000';
+        g.lineWidth = 3;
         g.beginPath();
-        if (isPin) {
-          g.moveTo(20, 0);
-          g.lineTo(-13, -14);
-          g.lineTo(-7, 0);
-          g.lineTo(-13, 14);
-        } else {
-          g.moveTo(15, 0);
-          g.lineTo(-10, -11);
-          g.lineTo(-6, 0);
-          g.lineTo(-10, 11);
-        }
+        g.moveTo(14, 0);
+        g.lineTo(-9, -10);
+        g.lineTo(-9, 10);
         g.closePath();
         g.fill();
         g.stroke();
         g.restore();
-
-        if (isPin) {
-          const dk = (MR - 48) / dist;
-          const lx = MR + sx * dk;
-          const ly = MR + sy * dk;
-          g.save();
-          g.font = '800 13px ' + FONT;
-          g.textAlign = 'center';
-          g.textBaseline = 'middle';
-          const txt = `${worldDist.toLocaleString('ar-EG')}م`;
-          g.strokeStyle = 'rgba(0,0,0,0.95)';
-          g.lineWidth = 4.5;
-          g.strokeText(txt, lx, ly);
-          g.fillStyle = '#ffffff';
-          g.fillText(txt, lx, ly);
-          g.restore();
-        }
       } else {
-        const pr = (isPin ? 12 : 10) + Math.sin(ctxData.animTime * 5) * 2.2;
+        const pr = (isPin ? 8 : 10) + Math.sin(ctxData.animTime * 5) * 2;
         g.fillStyle = col;
         g.strokeStyle = '#fff';
-        g.lineWidth = isPin ? 4.2 : 3.2;
+        g.lineWidth = 3;
         g.beginPath();
         g.arc(MR + sx, MR + sy, pr, 0, Math.PI * 2);
         g.fill();
         g.stroke();
-        if (isPin) {
-          g.fillStyle = '#ffffff';
-          g.beginPath();
-          g.arc(MR + sx, MR + sy, 4, 0, Math.PI * 2);
-          g.fill();
-        }
       }
     };
 
     if (ctxData.selectedPin) {
-      drawBeaconOnMinimap(ctxData.selectedPin.x, ctxData.selectedPin.z, '#ff1a1a', true);
+      // Thick glowing route line from the taxi (minimap center) to the marked pin
+      const pdx = ctxData.selectedPin.x - ctxData.playerX;
+      const pdz = ctxData.selectedPin.z - ctxData.playerZ;
+      const pc = Math.cos(ctxData.playerTh);
+      const ps = Math.sin(ctxData.playerTh);
+      let psx = (-pdx * pc + pdz * ps) * MSC;
+      let psy = -(pdx * ps + pdz * pc) * MSC;
+      const pDist = Math.hypot(psx, psy);
+      const lim = MR - 16;
+      if (pDist > lim) {
+        const k = lim / pDist;
+        psx *= k;
+        psy *= k;
+      }
+      const rx = MR + psx;
+      const ry = MR + psy;
+      g.save();
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(255, 210, 40, 0.4)';
+      g.lineWidth = 13;
+      g.beginPath();
+      g.moveTo(MR, MR);
+      g.lineTo(rx, ry);
+      g.stroke();
+      g.strokeStyle = '#ff2b2b';
+      g.lineWidth = 6.5;
+      g.setLineDash([15, 9]);
+      g.lineDashOffset = -ctxData.animTime * 42;
+      g.beginPath();
+      g.moveTo(MR, MR);
+      g.lineTo(rx, ry);
+      g.stroke();
+      g.setLineDash([]);
+      g.strokeStyle = '#ffe066';
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.moveTo(MR, MR);
+      g.lineTo(rx, ry);
+      g.stroke();
+      g.restore();
+
+      drawBeaconOnMinimap(ctxData.selectedPin.x, ctxData.selectedPin.z, '#ff2b2b', true);
     }
 
     const tg =
